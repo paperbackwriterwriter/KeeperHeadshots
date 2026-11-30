@@ -205,3 +205,20 @@ Known items met: requests without Origin pass (M7); queue ce-type (M4); appOrigi
 | E-N21 | A team admin downloads only the shown pick (plain, square, sizes); other frames, selfies and derived names 404; follows the member's change of pick. |
 | E-N22 | Checkout styling fallback: retried without styling only for a Stripe refusal about the styling; any other refusal is raised once (checked with a stand-in, 15 Nov). |
 Unverified: a deleted review may stay on the live home page up to about 11 minutes (CDN 600 s plus each server's 60 s copy) against the policy's "about 10 minutes"; an owner approval sent without the version skips the version check (owner-only); a customer's edit at the same moment as an approval could be overwritten.
+
+## Added at the re-check, 30 Nov
+All checklist items pass or are known (middleware M1-M12, routes 1-83, the cross-cutting items, E-N1 to E-N22). Route 43: another account's checkout session now answers 403 "That purchase belongs to a different account", not 404.
+
+| Item | Check |
+|---|---|
+| E-N23 | Deleting (or uploading) a selfie while its shoot is being deleted gives 404, never a 500 (fixed 30 Nov: the delete answered 500 and alerted the owner; race-tests). |
+| E-N24 | The Google callback's error handler: a storage 5xx goes back to sign-in with google=failed (or reauth=failed) as a warning; an error with no status is logged as an error; a 4xx passes on. |
+| E-N25 | Cron routes: near-miss Authorization headers, the secret in the query string and POST all give 404; ?deletions=1 only with the secret; answers no-store. |
+| E-N26 | An account deletion racing shoot creation, uploads, preferences and checkout leaves no account data, and the pending-deletions entry is cleared. |
+| E-N27 | Team races: concurrent cancels give one shoot back; accept racing cancel is never both; concurrent invites never overspend. |
+| E-N28 | Reset link: concurrent resets with one link give one winner; reuse says "changed", a tampered token "invalid". |
+| E-N29 | Confirm: concurrent confirms grant once; another account's session gives 403. |
+| E-N30 | The demo account: every write route is refused, its shoot unchanged. |
+| E-N31 | Browser: no CSP violations on 14 pages; reflected-XSS probes raise nothing. |
+| E-N32 | Logs: no reset/verify links, session ids or full addresses; a refused cross-origin request no longer logs an invitation token from the path (fixed 30 Nov; google-tests). |
+Unverified: a Blob time-out logs the storage key, which for an invitation is invites/<token>.json; the Google callback passes a 4xx (an account being deleted) to the JSON handler (overlaps A1-12); re-opening a joined invitation rewrites the account each time.

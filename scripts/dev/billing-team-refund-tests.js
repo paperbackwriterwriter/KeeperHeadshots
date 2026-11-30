@@ -668,6 +668,90 @@ try {
     try { await assert.rejects(teams.invite(await users.byId(uid), "cl2@example.com")); } finally { users.update = realUpdate; }
     assert.equal((await users.byId(uid)).credits, 2, "a charge that didn't land costs nothing");
   });
+
+  // 30 Nov: a refund that comes while a released seat's give-back is still
+  // due takes that shoot (it isn't given back afterwards as a free credit),
+  // and doesn't withdraw an invitation it didn't need to.
+  const failNextUpdate = (uid) => {
+    const realUpdate = users.update;
+    users.update = async (id, fn) => { if (id === uid) { users.update = realUpdate; throw Object.assign(new Error("Storage timed out"), { status: 503 }); } return realUpdate.call(users, id, fn); };
+  };
+  await test("a full refund while a give-back is due leaves no free credit", async () => {
+    const uid = "usr_due_refund";
+    await person(uid, "due-refund@example.com");
+    await buy(uid, "cs_due_refund", "2026-10-18T00:00:00Z");
+    await teams.saveTeam(await users.byId(uid), { name: "Due Team", looks: [look] });
+    const a = (await teams.invite(await users.byId(uid), "due1@example.com")).invite;
+    failNextUpdate(uid);
+    await assert.rejects(teams.cancelInvite(await users.byId(uid), a.id));
+    assert.equal((await users.byId(uid)).credits, 2, "the give-back didn't land");
+    await refund("cs_due_refund");
+    const team = await getJSON(`teams/${(await users.byId(uid)).teamId}.json`);
+    await teams.finishGiveBacks(team);
+    const u = await users.byId(uid);
+    assert.equal(u.credits || 0, 0, "no free credit");
+    assert.ok(!u.creditsOwed, "no debt");
+  });
+  await test("a partial refund while a give-back is due withdraws no invitation", async () => {
+    const uid = "usr_due_partial";
+    await person(uid, "due-partial@example.com");
+    await buy(uid, "cs_due_partial", "2026-10-19T00:00:00Z");
+    await teams.saveTeam(await users.byId(uid), { name: "Due Team 2", looks: [look] });
+    const inv = [];
+    for (const i of [1, 2, 3]) inv.push((await teams.invite(await users.byId(uid), `dp${i}@example.com`)).invite);
+    failNextUpdate(uid);
+    await assert.rejects(teams.cancelInvite(await users.byId(uid), inv[0].id));
+    await refund("cs_due_partial", 967); // one shoot's worth
+    const team = await getJSON(`teams/${(await users.byId(uid)).teamId}.json`);
+    assert.equal(team.invites[inv[1].id].status, "invited");
+    assert.equal(team.invites[inv[2].id].status, "invited");
+    await teams.finishGiveBacks(team);
+    const u = await users.byId(uid);
+    assert.equal(u.credits || 0, 0, "the refunded shoot was the cancelled one");
+    assert.ok(!u.creditsOwed);
+  });
+
+  // 30 Nov: a give-back that failed still kills the cancelled invitation's link.
+  await test("a cancelled invitation's link stops working after a failed give-back", async () => {
+    const uid = "usr_due_link";
+    await person(uid, "due-link@example.com");
+    await buy(uid, "cs_due_link", "2026-10-20T00:00:00Z");
+    await teams.saveTeam(await users.byId(uid), { name: "Link Team", looks: [look] });
+    const a = (await teams.invite(await users.byId(uid), "dl1@example.com")).invite;
+    const b = (await teams.invite(await users.byId(uid), "dl2@example.com")).invite;
+    // (The give-back fails before the link is reached.)
+    failNextUpdate(uid);
+    await assert.rejects(teams.cancelInvite(await users.byId(uid), a.id));
+    assert.equal(await teams.cancelInvite(await users.byId(uid), a.id), true);
+    assert.equal(await teams.readInvite(a.token), null, "the retry removed the link");
+    failNextUpdate(uid);
+    await assert.rejects(teams.cancelInvite(await users.byId(uid), b.id));
+    await teams.finishGiveBacks(await getJSON(`teams/${(await users.byId(uid)).teamId}.json`));
+    assert.equal(await teams.readInvite(b.token), null, "the nightly clean-up removed it");
+  });
+
+  // 30 Nov: two invites at once, the first's charge landing then timing out.
+  await test("an invite whose charge landed is still made while another invite runs", async () => {
+    const uid = "usr_two_invites";
+    await person(uid, "two-invites@example.com");
+    await buy(uid, "cs_two_invites", "2026-10-21T00:00:00Z");
+    await teams.saveTeam(await users.byId(uid), { name: "Two Team", looks: [look] });
+    const realUpdate = users.update;
+    let second;
+    users.update = async (id, fn) => {
+      const out = await realUpdate.call(users, id, fn);
+      if (id === uid && !second) {
+        users.update = realUpdate;
+        second = await teams.invite(await users.byId(uid), "two2@example.com"); // meanwhile
+        throw Object.assign(new Error("Storage timed out"), { status: 503 });
+      }
+      return out;
+    };
+    let first;
+    try { first = await teams.invite(await users.byId(uid), "two1@example.com"); } finally { users.update = realUpdate; }
+    assert.ok(first?.invite && second?.invite, "both made");
+    assert.equal((await users.byId(uid)).credits, 1, "two credits for two invitations");
+  });
 } finally {
   stripeStub.close();
   await fs.rm(dir, { recursive: true, force: true });

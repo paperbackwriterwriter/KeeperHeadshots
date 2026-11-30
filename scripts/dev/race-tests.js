@@ -91,4 +91,19 @@ ok("parallel photo checks capped at 6", used <= 6, `used ${used}`);
   const passed = runs.filter((o) => o.status === 200).length;
   ok("parallel checks before the free shoot: at most 1 free + 10 that day", passed <= 11, `passed ${passed}`);
 }
+// 30 Nov (E-N23): deleting a selfie while its shoot is being deleted answers
+// 404, never a 500.
+{
+  const g = await account(`selfrace${Date.now()}@x.com`);
+  let fivehundreds = 0;
+  for (let i = 0; i < 15; i++) {
+    const { j } = await g("/api/shoots", { method: "POST", body: "{}" });
+    const sid = j.shoot.id;
+    const names = [];
+    for (let k = 0; k < 2; k++) names.push((await g(`/api/shoots/${sid}/selfies`, { method: "POST", body: JSON.stringify({ photo }) })).j?.selfie?.file?.split("/").pop());
+    const outs = await Promise.all([g(`/api/shoots/${sid}`, { method: "DELETE" }), ...Array.from({ length: 6 }, (_, n) => g(`/api/shoots/${sid}/selfies/${names[n % 2]}`, { method: "DELETE" }))]);
+    fivehundreds += outs.filter((o) => o.status >= 500).length;
+  }
+  ok("deleting selfies while the shoot is deleted never gives a 500", fivehundreds === 0, `500s: ${fivehundreds}`);
+}
 console.log(`\n${results.filter((r) => r[1]).length}/${results.length} passed`);

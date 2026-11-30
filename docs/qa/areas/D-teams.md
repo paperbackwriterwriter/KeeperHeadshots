@@ -188,3 +188,5 @@ No regressions in items 1-82 (77 pass, 4 known or decided, 1 note); item 16 part
 
 Also found in the review of 0d35078/d0e4bd1 and fixed 27 Nov: two clean-ups of one refund running at once withdrew two invitations and gave the admin a free credit (settleDebt now claims each seat's debt from the account first; billing-team-refund-tests).
 Unverified (still): a non-PlanError storage failure mid-batch of invites fails the whole request (those already made are emailed; resending reports them as "already on the team"); a team-file write that times out but lands during release or accept; a won dispute doesn't bring back invitations a refund withdrew.
+
+30 Nov (review of the 27 Nov owner change, fixed): a refund while a released seat's give-back was still due left the admin a free credit (or withdrew an invitation it didn't need to): due give-backs are now finished first; a cancelled invitation's link stayed readable after a failed give-back; the landed-charge check could misfire with two invites at once (now a short list of charges). Tests in billing-team-refund-tests.

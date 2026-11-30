@@ -113,7 +113,8 @@ app.use("/api", (req, res, next) => {
   // (Against the Host header only: a forwarded-host header could be set by
   // whoever sends the request, if a proxy passed it on.)
   if (host && host === req.headers.host) return next();
-  console.warn("[origin] refused", req.method, req.path, String(origin).slice(0, 100));
+  // (Long path parts, such as an invitation's token, aren't logged.)
+  console.warn("[origin] refused", req.method, req.path.replace(/[^/]{20,}/g, "…"), String(origin).slice(0, 100));
   res.status(403).json({ error: "This request didn't come from a Keeper Headshots page. Reload the page and try again.", code: "cross_origin" });
 });
 // One link of a shoot's worker chain (lib/shoot-jobs.js), started by a signed
@@ -931,6 +932,8 @@ app.delete("/api/shoots/:id/selfies/:name", requireUser, async (req, res) => {
     }
   });
   if (problem) return res.status(problem[0]).json({ error: problem[1] });
+  // (Nothing changed: the shoot was deleted meanwhile.)
+  if (!removed) return res.status(404).json({ error: "We couldn't find that shoot." });
   await deleteMedia(removed.file);
   res.json({ shoot: await shoots.get(meta.id) });
 });

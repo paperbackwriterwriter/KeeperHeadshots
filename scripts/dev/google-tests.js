@@ -370,6 +370,19 @@ let gina;
     console.warn = realWarn;
   }
   ok("a bug in the callback still goes back with google=failed, logged as an error", bug.status === 302 && /google=failed/.test(bug.location || "") && logged.error.some((l) => /\[google\] callback failed/.test(l) && /TypeError/.test(l)) && !logged.warn.some((l) => /\[google\] callback failed/.test(l)), `${bug.status} ${bug.location} ${JSON.stringify(logged)}`);
+  // 30 Nov (E-N32): a refused cross-origin request is logged without long
+  // path parts, such as an invitation's token.
+  {
+    const warned = [];
+    const realWarn = console.warn;
+    console.warn = (...a) => warned.push(a.map(String).join(" "));
+    let r;
+    try {
+      r = await fetch(`${L}/api/join/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789`, { method: "POST", headers: { origin: "https://evil.example", "content-type": "application/json" }, body: "{}" });
+    } finally { console.warn = realWarn; }
+    const line = warned.find((l) => l.includes("[origin] refused")) || "";
+    ok("a refused cross-origin request doesn't log the invitation token", r.status === 403 && line.includes("/join/") && !line.includes("AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"), line);
+  }
   server.closeAllConnections();
   await new Promise((resolve) => server.close(resolve));
   await fsp.rm(dir, { recursive: true, force: true, maxRetries: 5 });
