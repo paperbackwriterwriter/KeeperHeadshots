@@ -290,24 +290,23 @@ if (process.env.DATA_DIR) {
   ok("unknown preview images are 404", (await fetch(B + "/og/nothing.png")).status === 404 && (await fetch(B + "/og/constructor.png")).status === 404 && (await fetch(B + "/og/toString.png")).status === 404);
 }
 
-// 15c. Soro's blog script is allowed on /blog pages only.
+// 15c. The blog is served by the site itself (its own articles, lib/site-posts.js;
+// Soro was discontinued 1 Dec 2026): no Soro script on any page.
 {
   const csp = async (p) => (await fetch(B + p)).headers.get("content-security-policy") || "";
   const [blog, post, home, buy] = [await csp("/blog"), await csp("/blog/some-article"), await csp("/"), await csp("/app/buy/starter")];
-  ok("the blog allows Soro's script", /script-src[^;]*app\.trysoro\.com/.test(blog) && /script-src[^;]*app\.trysoro\.com/.test(post));
+  ok("the blog doesn't allow Soro's script", !/trysoro/.test(blog) && !/trysoro/.test(post));
   ok("other pages don't", !/trysoro/.test(home) && !/trysoro/.test(buy));
   const page = await (await fetch(B + "/blog")).text();
-  ok("the blog page carries Soro's snippet as given", page.includes('<div id="soro-blog"></div>') && page.includes('<script src="https://app.trysoro.com/api/embed/1cec6634-2353-4a99-a706-b269ffe2172d" defer></script>'));
-  const art = await (await fetch(B + "/blog?post=professional-ai-headshots-from-selfies&utm_source=x")).text();
-  // Any slug is accepted while the embed is in use, so these pages stay out
-  // of search (the feed's real articles live at /blog/<slug>).
-  ok("an embed article is shown but kept out of search", art.includes('<link rel="canonical" href="https://keeperheadshots.com/blog" />') && art.includes('<meta name="robots" content="noindex, follow" />') && art.includes("<title>Professional AI Headshots from Selfies · Keeper Headshots Blog</title>") && art.includes('<div id="soro-blog"></div>'));
-  const odd = await (await fetch(B + "/blog?post=%3Cscript%3E")).text();
-  ok("an odd post value gets the plain blog page", odd.includes('<link rel="canonical" href="https://keeperheadshots.com/blog" />') && !odd.includes("%3Cscript"));
-  ok("article addresses load the blog", (await fetch(B + "/blog/some-article")).status === 200 && (await fetch(B + "/blog/not.an.article")).status === 404);
-  // Without the feed, any address is accepted too: kept out of search the same way.
-  const loose = await (await fetch(B + "/blog/some-article")).text();
-  ok("an article address without the feed is kept out of search", loose.includes('<link rel="canonical" href="https://keeperheadshots.com/blog" />') && loose.includes('<meta name="robots" content="noindex, follow" />'));
+  ok("the blog page lists the site's articles, with no Soro snippet", page.includes("data-blog-ssr") && page.includes("/blog/real-estate-agent-headshots") && !page.includes("trysoro.com"));
+  // Old embed addresses: a known article moves to its own page; anything
+  // else is the blog's 404 page, kept out of search.
+  const moved = await fetch(B + "/blog?post=real-estate-agent-headshots", { redirect: "manual" });
+  ok("an old embed address of a known article moves to its page", moved.status === 301 && moved.headers.get("location") === "/blog/real-estate-agent-headshots");
+  const odd = await fetch(B + "/blog?post=%3Cscript%3E");
+  const oddPage = await odd.text();
+  ok("an unknown or odd post value gets the blog's 404 page", odd.status === 404 && oddPage.includes('content="noindex') && !oddPage.includes("%3Cscript"));
+  ok("unknown article addresses are 404, kept out of search", (await fetch(B + "/blog/some-article")).status === 404 && (await fetch(B + "/blog/not.an.article")).status === 404);
 }
 
 // 15d. /llms.txt (a summary for AI search tools) is served and its prices

@@ -137,11 +137,12 @@ try {
     await sleep(250);
   }
 
-  // The first visit shows the embed and reads the feed in the background.
+  // The first visit lists the site's own articles (lib/site-posts.js) and
+  // reads the feed in the background.
   let r = await get("/blog");
   let page = await r.text();
-  ok("before the first read: the embed page", page.includes("soro-blog"));
-  for (let i = 0; i < 60 && !page.includes("data-blog-ssr"); i++) {
+  ok("before the first read: the site's own articles are listed", page.includes("data-blog-ssr") && page.includes("/blog/real-estate-agent-headshots") && !page.includes("soro-blog"));
+  for (let i = 0; i < 60 && !page.includes("/blog/what-to-wear"); i++) {
     await sleep(250);
     page = await (await get("/blog")).text();
   }
@@ -225,6 +226,38 @@ try {
   rep = await cron();
   const rep2 = await cron();
   ok("missing image: retried later, not every read", rep.incomplete === 1 && rep2.unchanged === 4 && !rep2.incomplete, JSON.stringify([rep, rep2]));
+
+  // The site's own article (1 Dec 2026: Soro was discontinued): listed first
+  // (newest), served as its own page, and in the sitemap.
+  r = await get("/blog");
+  page = await r.text();
+  ok("site article: listed, newest first", page.indexOf("/blog/real-estate-agent-headshots") > -1 && page.indexOf("/blog/real-estate-agent-headshots") < page.indexOf("/blog/broken-image"));
+  r = await get("/blog/real-estate-agent-headshots");
+  page = await r.text();
+  ok("site article: its own page", r.status === 200 && page.includes("<h1 class=\"display h-1\">Real Estate Agent Headshots for Signs and Listings</h1>") && page.includes('<link rel="canonical" href="https://keeperheadshots.com/blog/real-estate-agent-headshots" />') && page.includes('src="/og/real-estate.png"') && page.includes('href="/real-estate-headshots"'));
+  ok("site article: in the sitemap", (await (await get("/blog/sitemap.xml")).text()).includes("/blog/real-estate-agent-headshots</loc>"));
+
+  // Without the feed setting (Soro discontinued), the stored articles are
+  // still shown next to the site's own, and the feed isn't read.
+  {
+    const P2 = APP_PORT + 1;
+    const app2 = spawn(process.execPath, ["server.js"], {
+      env: { ...process.env, DATA_DIR: DATA, PORT: String(P2), SESSION_SECRET: "blog-tests-session-secret-blog-tests", SORO_FEED_URL: "", BLOG_ALLOW_LOCAL: "1", VERCEL: "" },
+      stdio: ["ignore", "ignore", "ignore"],
+    });
+    try {
+      const g2 = (p) => fetch(`http://localhost:${P2}${p}`, { redirect: "manual" });
+      for (let i = 0; i < 60; i++) {
+        if (await g2("/api/version").then((x) => x.ok, () => false)) break;
+        await sleep(250);
+      }
+      const list2 = await (await g2("/blog")).text();
+      ok("no feed setting: stored and site articles both listed", list2.includes("data-blog-ssr") && list2.includes("/blog/one-a") && list2.includes("/blog/real-estate-agent-headshots") && !list2.includes("soro-blog"));
+      ok("no feed setting: a stored article still served", (await g2("/blog/one-a")).status === 200);
+    } finally {
+      app2.kill();
+    }
+  }
 
   // Other pages keep their normal policy.
   const home = await get("/");
