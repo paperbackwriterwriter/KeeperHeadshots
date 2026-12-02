@@ -27,7 +27,7 @@ Repo /home/user/keeperheadshots @ d1c7ac7. Stack: start-stack.sh 3616 4616 2616 
 | lib/prerendered.js identical to the live client render (all 13 PAGES) | re-captured with prerender.js logic, string compare | OK: all SAME |
 | Home page hydrate keeps server markup (signed-in: nav + /signup hrefs only) | code read app.js:183-230, landing.js:307 | OK; footer year then stays as prerendered: F9 |
 | JSON-LD parses on every page; FAQPage questions and answers equal the visible FAQ on all 7 FAQ pages | crawl compares ld vs details | OK |
-| Blog with no feed: /blog embed + prerendered shell; /blog/<slug> 200 noindex canonical /blog; /blog?post= noindex | curl | OK |
+| Blog without Soro (discontinued 1 Dec; feed setting removed): /blog lists the site's own articles (lib/site-posts.js) with the stored ones; an unknown /blog/<slug> or ?post= is the blog 404 page, noindex (was the 200 embed before 1 Dec) | curl | OK (2 Dec) |
 | Blog from feed: index, article (title, canonical, description, og article image, BlogPosting, breadcrumbs), 404 article page, ?post= 301, uppercase 301, images, sitemap, cron sync, unpublish, empty or failed feed kept | blog-tests copy 61/61 + browser | OK |
 | Blog client takes over the SSR main (title kept, footer added), CTA "/#pricing" link, link rewriting | browser | OK |
 | Blog CTA copy "Packages start at $14.50 … money-back guarantee" | read | OK |
@@ -185,3 +185,15 @@ Known items met (the admin wording was fixed 3-9 Nov): meta descriptions ~170 ch
 
 **21 Nov review of the 20 Nov owner changes (fixed):** (1) the home hero's Play lifted the 3-person limit only after the rotation had stopped: a reduced-motion visitor (who starts paused), or anyone pressing Pause then Play early, got 2 more people and a stop again. Play now always continues. Test: homepage-tests. (2) The Android Facebook-app "Open in Chrome to pay" offer says "You'll sign in to your Keeper account there", but Chrome (no session) went to "Create your account". The link now carries from=fb and lands on sign-in; an ordinary buy link still goes to sign-up. Test: homepage-tests. Not tested on a real Android device.
 
+## Added at the re-check, 2 Dec
+All area F items pass or are known (13 pages, 6 landing pages, legal, contact, blog, sitemaps, llms.txt, structured data, 38 internal links, axe on 18 pages at 390 and 1280 light and dark: 0 violations).
+
+| Item | Check |
+|---|---|
+| F-N16 | The site's own articles (lib/site-posts.js): listed newest first with stored ones (an own slug wins over a stored one); title, description, canonical, og:article and image, BlogPosting and breadcrumbs; in /blog/sitemap.xml and /api/search; every product claim checked against the code. |
+| F-N17 | Storage failing: a stored article answers 503 "try again" kept by no cache (not a CDN-cached 404); the site's own articles still load; the list and blog sitemap aren't cached (fixed 2 Dec; blog-tests). |
+| F-N18 | /blog and /blog/<slug> make no third-party requests and get the site's normal content policy. |
+| F-N19 | The prerendered pages match production: run the prerender with Google sign-in set up (the script now stops otherwise); /signup keeps "Continue with Google" (it had been dropped by the 20 Nov prerender; fixed 2 Dec); /blog holds no articles (hardening-tests). |
+| F-N20 | Legacy /blog?post=<unknown> and /blog/<unknown> give the blog 404 page with the latest articles. |
+| F-N21 | The footer year (F9) shows on 1 Jan: re-run the prerender before then, or fix F9. |
+Notes (not fixed): the Soro embed code path, its looser content policy and the daily blog cron are now unused (nothing reaches them while the site has its own articles); the site's own articles have no "modified" date for later edits; the first article's cover is the real estate page's preview card. The privacy policy's provider list (F4b, Soro) can now be revisited.

@@ -13,6 +13,15 @@ import { PAGES } from "../lib/seo.js";
 const BASE = process.env.BASE || "http://localhost:3100";
 const OUT = new URL("../lib/prerendered.js", import.meta.url);
 
+// The sign-up and sign-in pages show "Continue with Google" only when the
+// server has Google sign-in set up, as production does: a server without it
+// would drop the button from the snapshot (2 Dec, F1202-2).
+const me = await fetch(BASE + "/api/me").then((r) => r.json());
+if (!me.google) {
+  console.error("Start the server with GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET set (any values), as production has Google sign-in.");
+  process.exit(1);
+}
+
 // CHROMIUM_PATH (or a preinstalled /opt/pw-browsers/chromium) if present,
 // otherwise Playwright's own browser.
 const exe = [process.env.CHROMIUM_PATH, "/opt/pw-browsers/chromium"].find((p) => p && fs.existsSync(p));
@@ -53,6 +62,9 @@ for (const path of Object.keys(PAGES)) {
       div.id = "soro-blog";
       el.replaceWith(div);
     });
+    // The blog's article list changes with every article (the server fills
+    // it in each time: lib/seo.js blogShell), so none is kept here.
+    app.querySelectorAll("main[data-blog-ssr] .blog-list").forEach((el) => el.replaceChildren());
     return app.innerHTML;
   });
   out[path] = clean(html);

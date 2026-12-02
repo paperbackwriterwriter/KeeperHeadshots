@@ -309,6 +309,15 @@ if (process.env.DATA_DIR) {
   ok("unknown article addresses are 404, kept out of search", (await fetch(B + "/blog/some-article")).status === 404 && (await fetch(B + "/blog/not.an.article")).status === 404);
 }
 
+// 15c2. The prerendered pages match production (2 Dec): sign-up keeps
+// "Continue with Google" (production has Google sign-in), and the blog's
+// snapshot holds no articles (the server fills the list in each time).
+{
+  const { PRERENDERED } = await import("../../lib/prerendered.js");
+  ok("the prerendered sign-up page has the Google button", PRERENDERED["/signup"].includes('id="googleBtn"'));
+  ok("the prerendered blog page holds no articles", !PRERENDERED["/blog"].includes("blog-card"));
+}
+
 // 15d. /llms.txt (a summary for AI search tools) is served and its prices
 // match the packages, so it can't go stale when prices change.
 {

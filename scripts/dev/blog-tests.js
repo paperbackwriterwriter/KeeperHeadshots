@@ -259,6 +259,36 @@ try {
     }
   }
 
+  // 2 Dec: when the stored articles can't be read (a storage outage), a stored
+  // article is "try again" (503, kept by no cache), not a cached "not found";
+  // the site's own articles still load, and the sitemap isn't kept.
+  {
+    const indexFile = path.join(DATA, "blog", "index.json");
+    const good = fs.readFileSync(indexFile);
+    fs.writeFileSync(indexFile, "{broken");
+    const P3 = APP_PORT + 2;
+    const app3 = spawn(process.execPath, ["server.js"], {
+      env: { ...process.env, DATA_DIR: DATA, PORT: String(P3), SESSION_SECRET: "blog-tests-session-secret-blog-tests", SORO_FEED_URL: "", BLOG_ALLOW_LOCAL: "1", VERCEL: "" },
+      stdio: ["ignore", "ignore", "ignore"],
+    });
+    try {
+      const g3 = (p) => fetch(`http://localhost:${P3}${p}`, { redirect: "manual" });
+      for (let i = 0; i < 60; i++) {
+        if (await g3("/api/version").then((x) => x.ok, () => false)) break;
+        await sleep(250);
+      }
+      const stored = await g3("/blog/one-a");
+      ok("storage failing: a stored article is 503, not kept by the CDN", stored.status === 503 && stored.headers.get("vercel-cdn-cache-control") === "no-store" && /no-store/.test(stored.headers.get("cache-control") || "") && stored.headers.get("retry-after") === "120", `${stored.status} ${stored.headers.get("vercel-cdn-cache-control")}`);
+      ok("storage failing: the site's own article still loads", (await g3("/blog/real-estate-agent-headshots")).status === 200);
+      const list = await g3("/blog");
+      ok("storage failing: the list isn't kept by the CDN", list.status === 200 && list.headers.get("vercel-cdn-cache-control") === "no-store");
+      ok("storage failing: the sitemap isn't kept", /no-store/.test((await g3("/blog/sitemap.xml")).headers.get("cache-control") || ""));
+    } finally {
+      app3.kill();
+      fs.writeFileSync(indexFile, good);
+    }
+  }
+
   // Other pages keep their normal policy.
   const home = await get("/");
   ok("other pages unchanged", home.status === 200 && !home.headers.get("content-security-policy").includes("trysoro"));

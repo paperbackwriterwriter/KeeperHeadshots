@@ -2631,7 +2631,8 @@ app.get("/blog/img/:name", async (req, res) => {
 // The articles' own sitemap (robots.txt lists it next to /sitemap.xml).
 app.get("/blog/sitemap.xml", async (req, res) => {
   const index = await blogIndex().catch(() => null);
-  res.set("Cache-Control", "public, max-age=0, s-maxage=3600").type("application/xml").send(blogSitemap(index));
+  // (Not kept while the stored articles can't be read: it may be short.)
+  res.set("Cache-Control", index?.degraded ? "no-store" : "public, max-age=0, s-maxage=3600").type("application/xml").send(blogSitemap(index));
 });
 
 // The blog served from Soro's feed: /blog lists the articles, /blog/<slug>
@@ -2644,7 +2645,12 @@ async function serveBlog(req, res, clean) {
   if (!index) return false;
   res.set("Content-Security-Policy", CSP);
   if (!isCanonicalHost(req.get("host"))) res.set("X-Robots-Tag", "noindex");
-  const notFound = () => res.status(404).type("html").send(blogNotFoundPage(index).html);
+  // The stored articles couldn't be read (a storage outage): nothing is kept
+  // by the CDN, and an article that can't be found is "try again" (503), not
+  // "not found", so search engines don't drop it (2 Dec).
+  const unavailable = () => res.status(503).set("Retry-After", "120").set("Vercel-CDN-Cache-Control", "no-store").set("Cache-Control", "no-store").type("html").send(blogNotFoundPage(index).html);
+  if (index.degraded) res.set("Vercel-CDN-Cache-Control", "no-store").set("Cache-Control", "no-store");
+  const notFound = () => (index.degraded ? unavailable() : res.status(404).type("html").send(blogNotFoundPage(index).html));
   if (clean === "/blog") {
     const post = req.query.post;
     if (typeof post !== "string") res.status(200).type("html").send(blogIndexPage(index).html);
@@ -2653,7 +2659,14 @@ async function serveBlog(req, res, clean) {
     return true;
   }
   const slug = clean.slice("/blog/".length);
-  const post = await blogPost(slug);
+  let post;
+  try {
+    post = await blogPost(slug);
+  } catch (err) {
+    console.error("[blog] article read failed:", slug, err.message);
+    unavailable();
+    return true;
+  }
   if (post) res.status(200).type("html").send(blogArticlePage(post, index).html);
   else if (slug !== slug.toLowerCase() && index.posts.some((p) => p.slug === slug.toLowerCase())) res.redirect(301, `/blog/${slug.toLowerCase()}`);
   else notFound();
