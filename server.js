@@ -16,7 +16,7 @@ import { knownDevice, originDevice, markOrigin, newOriginId, hashPassword, verif
 import { mailEnabled, sendMail, verificationEmail, passwordResetEmail, teamInviteEmail, MAIL_FROM, ADDRESS_LIKE, isEmailAddress } from "./lib/mail.js";
 import { checkHuman, turnstileSiteKey } from "./lib/turnstile.js";
 import * as google from "./lib/google.js";
-import { pageFor, blogPostPage, blogIndexPage, blogArticlePage, blogNotFoundPage, blogSitemap, isCanonicalHost } from "./lib/seo.js";
+import { pageFor, blogIndexPage, blogArticlePage, blogNotFoundPage, blogSitemap, isCanonicalHost } from "./lib/seo.js";
 import { blogIndex, blogPost, blogImage, syncBlog } from "./lib/blog.js";
 import { searchSite } from "./lib/search.js";
 import { isPreview, isKept, watermark } from "./lib/preview.js";
@@ -2559,7 +2559,8 @@ app.get("/api/cron/backup", cronOnly, async (req, res) => {
   res.json(report);
 });
 
-// The blog's articles from Soro's feed (lib/blog.js). The site also reads the
+// The blog's articles from Soro's feed (lib/blog.js), when SORO_FEED_URL is set.
+// No longer scheduled (Soro was discontinued); the site also reads the
 // feed when someone opens the blog and the copy is an hour old.
 app.get("/api/cron/blog", cronOnly, async (req, res) => {
   const report = await syncBlog();
@@ -2610,18 +2611,8 @@ const CSP = [
   "form-action 'self' https://www.facebook.com",
   "frame-ancestors 'none'",
 ].join("; ");
-// The blog's articles come from Soro (views/blog.js): its script, the data it
-// fetches and the images and styles it shows are allowed on /blog pages only.
-const SORO = "https://app.trysoro.com https://*.trysoro.com";
-const BLOG_CSP = CSP.replace("script-src 'self'", `script-src 'self' ${SORO}`)
-  .replace("style-src 'self'", `style-src 'self' ${SORO}`)
-  .replace("font-src 'self'", `font-src 'self' ${SORO}`)
-  .replace("img-src 'self' data: blob:", "img-src 'self' data: blob: https:")
-  .replace("connect-src 'self'", `connect-src 'self' ${SORO}`)
-  .replace("frame-src ", `frame-src ${SORO} `);
-
-// The blog's images (copies of Soro's, lib/blog.js). The name is a hash of
-// the original address, so a file never changes.
+// The blog's images (copies of the stored Soro articles' images, lib/blog.js).
+// The name is a hash of the original address, so a file never changes.
 app.get("/blog/img/:name", async (req, res) => {
   const buf = await blogImage(req.params.name).catch(() => null);
   if (!buf) return res.status(404).end();
@@ -2635,10 +2626,9 @@ app.get("/blog/sitemap.xml", async (req, res) => {
   res.set("Cache-Control", index?.degraded ? "no-store" : "public, max-age=0, s-maxage=3600").type("application/xml").send(blogSitemap(index));
 });
 
-// The blog served from Soro's feed: /blog lists the articles, /blog/<slug>
-// is one, and the embed's old addresses (/blog?post=<slug>) move there.
-// Returns false when the blog isn't served from the feed (views/blog.js
-// shows Soro's embed instead).
+// The blog: /blog lists the articles, /blog/<slug> is one, and the old
+// addresses of Soro's embed (/blog?post=<slug>) move there. Returns false
+// only if there are no articles at all.
 async function serveBlog(req, res, clean) {
   if (clean !== "/blog" && !clean.startsWith("/blog/")) return false;
   const index = await blogIndex().catch((err) => (console.error("[blog]", err.message), null));
@@ -2701,7 +2691,7 @@ const PAGE_CDN_CACHE = "max-age=60, stale-while-revalidate=86400";
 const HOME_CDN_CACHE = "max-age=60, stale-while-revalidate=480";
 app.get(/.*/, async (req, res) => {
   res.set("Vercel-CDN-Cache-Control", PAGE_CDN_CACHE);
-  res.set("Content-Security-Policy", /^\/blog(\/|$)/.test(req.path) ? BLOG_CSP : CSP);
+  res.set("Content-Security-Policy", CSP);
   // "//evil.com/" or "/\\evil.com" must never become a redirect to another site.
   if (/^\/[\/\\]/.test(req.path) || req.path.includes("\\")) return res.status(404).type("html").send(pageFor("/__not_found__").html);
   const clean = req.path.length > 1 ? "/" + req.path.replace(/\/+$/, "").replace(/^\/+/, "") : "/";
@@ -2710,9 +2700,7 @@ app.get(/.*/, async (req, res) => {
   // (The query string, such as an ad's tracking tags, comes along.)
   if (clean === "/pricing" || clean === "/faq") return res.redirect(308, `/${req.url.slice(req.path.length)}#${clean.slice(1)}`);
   if (await serveBlog(req, res, clean)) return;
-  // A blog article (/blog?post=<slug>) is its own page to search engines.
-  const post = clean === "/blog" && typeof req.query.post === "string" ? blogPostPage(req.query.post) : null;
-  let { status, html } = post || pageFor(clean);
+  let { status, html } = pageFor(clean);
   // The home page carries the approved customer headshots in its HTML, so
   // search engines see them (the browser fills the same section in later).
   if (clean === "/") {

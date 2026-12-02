@@ -1727,34 +1727,12 @@ textarea.input.share-quote { min-height: 96px; }
   .share-status img { width: 72px; height: 96px; }
 }
 
-/* Blog (views/blog.js): the articles are rendered by Soro's embed */
+/* Blog (views/blog.js, lib/seo.js) */
 .blog-head { max-width: 760px; margin-bottom: var(--s-6); }
 .blog-head .lede { margin-top: var(--s-4); }
-.blog-embed { min-height: 240px; max-width: 880px; }
-.blog-embed img { max-width: 100%; height: auto; }
 .blog-fallback { margin-top: var(--s-4); }
-/* Soro draws its articles in dark text for a light page. In dark mode the
-   articles sit on a light "paper" card, with the light theme's colors, so
-   they stay readable whatever colors Soro uses. */
-@media (prefers-color-scheme: dark) {
-  .blog-embed {
-    color-scheme: light;
-    --text: #14213d;
-    --text-muted: #525c6c;
-    --text-subtle: #5d6573;
-    --border: #ddd4c2;
-    --border-strong: #c9bea8;
-    --accent-text: #8c6a2c;
-    background: #fbf8f2;
-    color: #14213d;
-    border-radius: var(--r-lg);
-    padding: clamp(20px, 4vw, 40px);
-  }
-  .blog-embed:not(:has(#soro-blog > *)) { background: none; padding: 0; }
-}
 
-/* Blog served from Soro's feed (lib/blog.js, lib/seo.js): the article list,
-   and each article as its own page. */
+/* The article list, and each article as its own page. */
 .blog-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--s-5); }
 .blog-card a { display: flex; flex-direction: column; height: 100%; color: inherit; text-decoration: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; transition: border-color var(--dur-2) ease, box-shadow var(--dur-2) ease; }
 .blog-card a:hover { border-color: var(--border-strong); box-shadow: var(--shadow-2); }

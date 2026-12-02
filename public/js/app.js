@@ -269,8 +269,8 @@ async function render({ restoreY = null, sessionChecked = false, focusRetry = fa
   document.title = route.title;
   const chrome = route.chrome === "marketing" ? marketingNav() : route.chrome === "app" ? appNav() : html``;
   // The blog keeps what the server sent while the view is swapped in
-  // (views/blog.js): the articles themselves, or the div Soro's embed fills.
-  const keep = document.querySelector("[data-blog-ssr]") || document.getElementById("soro-blog");
+  // (views/blog.js): the articles themselves.
+  const keep = document.querySelector("[data-blog-ssr]");
   if (keepLanding) {
     if (state.user) $("#nav").outerHTML = chrome.v;
   } else app.innerHTML = html`${chrome}<div id="view"></div>`.v;
@@ -547,8 +547,7 @@ document.addEventListener("click", (e) => {
   const url = new URL(a.href, location.origin);
   // Files and server routes (e.g. /api/auth/google, which redirects to Google) load for real.
   if (url.origin !== location.origin || url.pathname.startsWith("/media/") || url.pathname.startsWith("/api/")) return;
-  // The blog loads fresh: the server sends its articles (or allows Soro's
-  // embed script there, which other pages don't).
+  // The blog loads fresh: the server sends its articles.
   if (/^\/blog(\/|$)/.test(url.pathname) || /^\/blog(\/|$)/.test(location.pathname)) return;
   // A newer version was deployed since this tab loaded: load the page fresh.
   if (updateReady()) return;

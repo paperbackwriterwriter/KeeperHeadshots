@@ -297,6 +297,11 @@ if (process.env.DATA_DIR) {
   const [blog, post, home, buy] = [await csp("/blog"), await csp("/blog/some-article"), await csp("/"), await csp("/app/buy/starter")];
   ok("the blog doesn't allow Soro's script", !/trysoro/.test(blog) && !/trysoro/.test(post));
   ok("other pages don't", !/trysoro/.test(home) && !/trysoro/.test(buy));
+  ok("the blog uses the site's normal page policy", blog === home && post === home && !/img-src[^;]* https:(;| )/.test(blog), blog);
+  ok("the old embed script file is gone", (await fetch(B + "/js/shared/soro.js")).status === 404);
+  const cover = await fetch(B + "/blog-covers/real-estate-agent-headshots.jpg");
+  const cbuf = Buffer.from(await cover.arrayBuffer());
+  ok("the article's cover photo is served", cover.status === 200 && /image\/jpeg/.test(cover.headers.get("content-type") || "") && cbuf[0] === 0xff && cbuf[1] === 0xd8, `${cover.status}`);
   const page = await (await fetch(B + "/blog")).text();
   ok("the blog page lists the site's articles, with no Soro snippet", page.includes("data-blog-ssr") && page.includes("/blog/real-estate-agent-headshots") && !page.includes("trysoro.com"));
   // Old embed addresses: a known article moves to its own page; anything
