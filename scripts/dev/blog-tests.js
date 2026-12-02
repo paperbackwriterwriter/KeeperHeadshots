@@ -234,7 +234,7 @@ try {
   ok("site article: listed, newest first", page.indexOf("/blog/real-estate-agent-headshots") > -1 && page.indexOf("/blog/real-estate-agent-headshots") < page.indexOf("/blog/broken-image"));
   r = await get("/blog/real-estate-agent-headshots");
   page = await r.text();
-  ok("site article: its own page", r.status === 200 && page.includes("<h1 class=\"display h-1\">Real Estate Agent Headshots for Signs and Listings</h1>") && page.includes('<link rel="canonical" href="https://keeperheadshots.com/blog/real-estate-agent-headshots" />') && page.includes('src="/og/real-estate.png"') && page.includes('href="/real-estate-headshots"'));
+  ok("site article: its own page", r.status === 200 && page.includes("<h1 class=\"display h-1\">Real Estate Agent Headshots for Signs and Listings</h1>") && page.includes('<link rel="canonical" href="https://keeperheadshots.com/blog/real-estate-agent-headshots" />') && page.includes('src="/blog-covers/real-estate-agent-headshots.jpg"') && page.includes('href="/real-estate-headshots"'));
   ok("site article: in the sitemap", (await (await get("/blog/sitemap.xml")).text()).includes("/blog/real-estate-agent-headshots</loc>"));
 
   // Without the feed setting (Soro discontinued), the stored articles are
