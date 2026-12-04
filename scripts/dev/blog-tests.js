@@ -142,7 +142,9 @@ try {
   let r = await get("/blog");
   let page = await r.text();
   ok("before the first read: the site's own articles are listed", page.includes("data-blog-ssr") && page.includes("/blog/real-estate-agent-headshots") && !page.includes("soro-blog"));
-  for (let i = 0; i < 60 && !page.includes("/blog/what-to-wear"); i++) {
+  // (Exact links: a site article's address may start with a test slug, e.g.
+  // /blog/what-to-wear-for-professional-headshots.)
+  for (let i = 0; i < 60 && !page.includes('href="/blog/what-to-wear"'); i++) {
     await sleep(250);
     page = await (await get("/blog")).text();
   }
@@ -150,7 +152,7 @@ try {
   page = await r.text();
   ok("list: served from the feed", page.includes("data-blog-ssr"));
   ok("list: no Soro script, and a strict page policy", !page.includes("trysoro.com") && !r.headers.get("content-security-policy").includes("trysoro"));
-  ok("list: newest first, invalid item skipped", page.indexOf("/blog/what-to-wear") < page.indexOf("/blog/linkedin-photo-tips") && !page.includes("No address"));
+  ok("list: newest first, invalid item skipped", page.indexOf('href="/blog/what-to-wear"') < page.indexOf('href="/blog/linkedin-photo-tips"') && !page.includes("No address"));
   ok("list: titles escaped", page.includes("LinkedIn Photo Tips &amp; Tricks"));
   ok("list: Blog structured data", page.includes('"@type":"Blog"'));
 
