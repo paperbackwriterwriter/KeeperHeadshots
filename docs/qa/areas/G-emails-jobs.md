@@ -79,7 +79,7 @@ Existing suites run against my stack: cleanup 14/14, backup 19/19, backup-retry 
 | J21 | Restore never resurrects deleted data: deleted account, deleted shoot, removed photo | live backup → account delete via API, shoot.remove, deleteMedia → restore --apply --photos | **G7-03** (account's funnel markers and develop claim come back); photos/records otherwise OK |
 | J22 | Restore skips expired contact messages; missing-only by default; --overwrite is explicit | backup suite + code read | OK |
 | J23 | Restore of a revoked invite token is harmless (team record governs) | code read | OK |
-| J24 | Blog sync cron: no feed → skipped; sanitizing, unpublish, empty-feed safety, private addresses refused | curl + blog suite 61/61 | OK |
+| J24 | Blog sync route (no longer scheduled since 2 Dec; still behind the cron secret): no feed → skipped; sanitizing, unpublish, empty-feed safety, private addresses refused | curl + blog suite (70/70 on 4 Dec) | OK |
 | J25 | Shoots cron (/api/cron/shoots): quiet when idle | curl | OK (deeper coverage is in durable-shoot-tests, which I didn't run: fixed ports) |
 | J26 | Outreach reviewShoots (owner only, masked emails) | code read | OK |
 | J27 | Outreach send: Stripe code checked first, dry run, cap 60 a run, 300 ms pacing, 429 stops | live owner run + code read | OK except G7-02 |
@@ -126,6 +126,26 @@ All 81 items above (E1-E46, J1-J35) were re-checked on 17 Nov: pass, except E22 
 | G-N10 | The ready email needs real payment from an unconfirmed address (as E6-01) | pay-first-tests 3c | 100%-off order got it; fixed 17 Nov (G17-3) |
 | G-N11 | The keep-pick credit stays out of emails (offers go only to non-buyers) | render | OK |
 | G-N12 | Emails at 390 and 1280, light and dark: no overflow (HTML declares color-scheme light) | Playwright | OK |
+
+### Added at the nightly re-check of 4 Dec 2026
+
+All 93 earlier items re-checked on 4 Dec against d8a17d8 (OK unless noted below; G7-03, G7-04, G7-05, G7-11 and part of G7-10 still open).
+
+| # | Item | How checked | Result |
+|---|---|---|---|
+| G-N13 | vercel.json crons: cleanup 09:13 UTC, backup 03:43 UTC, shoots every minute; each path exists and needs the cron secret; no blog job | read + curl each; hardening-tests | OK |
+| G-N14 | A team give-back due is finished by the nightly clean-up (finishGiveBacks): link deleted, admin's shoot back, reported once | crafted invite + cron | OK |
+| G-N15 | Refund while a give-back is due (reconcileRefund finishes give-backs first); no customer email | billing-team-refund suite 30/30 + code | OK |
+| G-N16 | Invite charge list (inviteCharges) doesn't change invite recipients or wording | code + live invite | OK |
+| G-N17 | Owner offer "until"/"discount" with CR/LF and HTML: escaped in the HTML body | live | OK |
+| G-N18 | Invite email with a long unbroken admin name at 390 px | Playwright | Fixed 4 Dec (G4-1) |
+| G-N19 | Stored Soro articles (blog/…) in the nightly backup | PREFIXES + snapshot | Open question (G4-2) |
+| G-N20 | README's reminder description matches lib/reminders.js | read | Fixed 4 Dec (G4-3) |
+
+**Found 4 Dec:**
+- **G4-1** (low, fixed 4 Dec): the last block of every email (the invite's note names the admin) had no word wrapping, so an admin name of 30+ unbroken wide letters widened the invitation past a phone screen (390 px: 431 px at 30, 972 px at 80). Now it wraps like the blocks above it. Test: hardening-tests (invite with a long unbroken name).
+- **G4-2** (low, owner question): lib/backup.js PREFIXES has no blog/, so the 22 stored Soro articles (blog/index.json, blog/posts/*, blog/img/*) are in no backup; with Soro discontinued they can't be fetched again.
+- **G4-3** (low, docs, fixed 4 Dec): README said "at most two reminders per account, ever" and "never to unconfirmed"; the code sends up to four kinds (develop, checkout or buy, start, review), and develop, start and review also to paying unconfirmed customers. Also fixed: coverage.md still listed the blog sync among scheduled jobs; server.js cron comments.
 
 ## 2. Findings
 

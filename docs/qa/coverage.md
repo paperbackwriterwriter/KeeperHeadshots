@@ -13,7 +13,7 @@ item, how it was checked, and the result on that day.
 | D | [areas/D-teams.md](areas/D-teams.md) | Team set-up, invitations (send, resend, link, cancel, lapse), joining, seats and refunds, admin view, members on two teams, deleting accounts, team pages and banners |
 | E | [areas/E-security.md](areas/E-security.md) | All 83 routes: who may call each, input checks, rate limits, Origin/CSRF, error handling, caching; media and watermarks, owner/admin/cron/worker access, headers and CSP, cookies, redirects, injection, SSRF, storage paths, denial-of-service inputs |
 | F | [areas/F-public.md](areas/F-public.md) | Every public page: claims in the copy against the code, contradictions between pages, JSON-LD, meta tags, sitemap dates, prerendered HTML, links, contact form, search, blog, social images, llms.txt |
-| G | [areas/G-emails-jobs.md](areas/G-emails-jobs.md) | Every email (who gets it, wording, links, escaping) and every scheduled job (clean-up, reminders, backup and restore, blog sync, shoot worker), owner offers, alerts, funnel stats |
+| G | [areas/G-emails-jobs.md](areas/G-emails-jobs.md) | Every email (who gets it, wording, links, escaping) and every scheduled job (clean-up, reminders, backup and restore, shoot worker; the blog sync route, unscheduled since 2 Dec), owner offers, alerts, funnel stats |
 | H | [areas/H-ux.md](areas/H-ux.md) | Every signed-in screen at 320/390/1280, light and dark, 200% text: keyboard and focus, screen-reader names (axe), two tabs, double-submit, back/forward/reload, slow and offline networks |
 
 ## Nightly rotation
@@ -161,8 +161,8 @@ Waiting on the owner:
   isn't mentioned on any public page.
 - The square widening can attach after a shoot shows "done" and its ready
   email has gone (B-N13).
-- Soro's blog script isn't named in the privacy policy (F4; owner chose to
-  leave it, 6 Nov). Search only indexes titles and descriptions (F8).
+- Search only indexes titles and descriptions (F8). (Soro's blog script,
+  F4b, was removed on 2 Dec, so the privacy policy needs no Soro line.)
 - A refund worked out with the per-shoot price rounded up can leave one shoot
   on the account (C3-1).
 - Linking Google from a second browser removes the password of a confirmed

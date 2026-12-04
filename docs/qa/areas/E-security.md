@@ -97,7 +97,7 @@ Legend for "who": anon = anyone; user = signed in (requireUser: signed cookie + 
 | 68 | GET /api/cron/blog (2210) | cron | n/a | script | OK |
 | 69 | GET /blog/img/:name (2271) | anon | IMG_NAME `[a-f0-9]{24}.(jpg\|webp)`; immutable | script: `..%2F` gives 404 | OK |
 | 70 | GET /blog/sitemap.xml (2278) | anon | slugs validated at sync | script | OK |
-| 71 | GET /.* SPA (2323) | anon | `//` and `\` give 404; trailing-slash 301 stays on the path; /pricing 308; CSP/BLOG_CSP; noindex off canonical hosts | script: `//evil.com`, `/\evil.com`, `/%5C…`, `/%2F%2F…`, `/app//`, `/blog/<script>`, `/blog?post=__proto__` | OK |
+| 71 | GET /.* SPA (2323) | anon | `//` and `\` give 404; trailing-slash 301 stays on the path; /pricing 308; one CSP for every page (the /blog-only BLOG_CSP was removed 2 Dec); noindex off canonical hosts | script: `//evil.com`, `/\evil.com`, `/%5C…`, `/%2F%2F…`, `/app//`, `/blog/<script>`, `/blog?post=__proto__` | OK |
 | 72-83 | The 12 `use` lines in routes.txt (53, 69, 70, 86, 91, 100, 123, 2222, 2231, 2233, 2234, 2343) | see M1-M12 | | | see above |
 
 ### Cross-cutting items
@@ -113,7 +113,7 @@ Legend for "who": anon = anyone; user = signed in (requireUser: signed cookie + 
 | /media team admin: member headshot plain/square/sizes/download 200; selfie 404; derived names direct 404; member's downloadedAt not set by the admin | script | OK (admin can open every done shot, not just the pick: known item) |
 | /media legacy preview: watermark, ≤ 1024 px, no-cache, preview filename; squares/sizes/derived names/widened square watermarked; selfies clean; kept shot clean in every size; refund relocks | preview-tests 76/76 plus my script (kept shot and other shot × 8 variants) | OK |
 | Showcase moderation and refund takedown | showcase-tests 40/40 plus script | OK |
-| CSP: no unsafe-inline scripts, object-src none, frame-ancestors none, base-uri self; Soro only on /blog | script plus code | OK (style unsafe-inline: deliberate) |
+| CSP: no unsafe-inline scripts, object-src none, frame-ancestors none, base-uri self; no third-party script on /blog (Soro removed 2 Dec) | script plus code | OK (style unsafe-inline: deliberate) |
 | Other security headers (nosniff, XFO, Referrer-Policy, Permissions-Policy, HSTS) | vercel.json read | OK on Vercel; local Express sends only CSP. x-powered-by is off. |
 | Cookie flags: ahg_session (HttpOnly, Lax, Secure in prod, 30 days); kh_device and kh_origin (HttpOnly, Lax, path /api/auth); kh_reauth (Strict, path /api/account/delete, 5 min); kh_google (HttpOnly, Lax, path /api/auth/google) | script Set-Cookie plus code | OK |
 | Open redirects: Google next, SPA trailing slash, /examples, /blog?post, media sign-in redirect | script | OK |

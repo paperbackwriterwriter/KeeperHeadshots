@@ -2481,7 +2481,8 @@ app.get("/api/admin/examples/:id", adminOnly, async (req, res) => {
 
 /* -------------------------------- Cron ------------------------------ */
 
-// Daily jobs (vercel.json "crons"). Vercel sends
+// Scheduled jobs (vercel.json "crons": daily, and the shoot worker every
+// minute). Vercel sends
 // "Authorization: Bearer $CRON_SECRET"; without CRON_SECRET the routes are off.
 function cronOnly(req, res, next) {
   const secret = process.env.CRON_SECRET;
@@ -2537,7 +2538,6 @@ app.post("/api/unsubscribe", express.urlencoded({ extended: false, limit: "2kb" 
   res.json({ ok: true });
 });
 
-// Nightly backup of accounts, payments and shoot records (lib/backup.js).
 // Every minute: unfinished shoots keep developing with no page open
 // (lib/shoot-jobs.js). Quiet when there's nothing to do.
 app.get("/api/cron/shoots", cronOnly, async (req, res) => {
@@ -2553,6 +2553,7 @@ app.get("/api/cron/shoots", cronOnly, async (req, res) => {
   res.json(report);
 });
 
+// Nightly backup of accounts, payments and shoot records (lib/backup.js).
 app.get("/api/cron/backup", cronOnly, async (req, res) => {
   const report = await runBackup();
   console.log("[backup]", JSON.stringify(report));

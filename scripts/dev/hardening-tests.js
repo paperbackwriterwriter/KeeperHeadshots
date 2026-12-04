@@ -299,6 +299,20 @@ if (process.env.DATA_DIR) {
   ok("other pages don't", !/trysoro/.test(home) && !/trysoro/.test(buy));
   ok("the blog uses the site's normal page policy", blog === home && post === home && !/img-src[^;]* https:(;| )/.test(blog), blog);
   ok("the old embed script file is gone", (await fetch(B + "/js/shared/soro.js")).status === 404);
+  // Every site article (lib/site-posts.js): its page, its place in the blog's
+  // sitemap, and a cover file of the size it declares (4 Dec).
+  const { SITE_POSTS } = await import("../../lib/site-posts.js");
+  const blogMap = await (await fetch(B + "/blog/sitemap.xml")).text();
+  for (const p of SITE_POSTS) {
+    const r = await fetch(B + "/blog/" + p.slug);
+    const body = await r.text();
+    const file = "public" + p.image.src;
+    const meta = fs.existsSync(file) ? await sharp(file).metadata() : null;
+    ok(`site article ${p.slug}: page, sitemap and cover`, r.status === 200 && body.includes(">" + p.title.replace(/&/g, "&amp;") + "</h1>") && blogMap.includes(`/blog/${p.slug}</loc>`) && p.image.src.startsWith("/") && meta?.width === p.image.width && meta?.height === p.image.height, `${r.status} ${file} ${meta?.width}x${meta?.height}`);
+  }
+  // Soro's feed is no longer read on a schedule (2 Dec).
+  const crons = JSON.parse(fs.readFileSync("vercel.json", "utf8")).crons || [];
+  ok("the blog feed job isn't scheduled", !crons.some((c) => c.path === "/api/cron/blog") && crons.some((c) => c.path === "/api/cron/cleanup"));
   const cover = await fetch(B + "/blog-covers/real-estate-agent-headshots.jpg");
   const cbuf = Buffer.from(await cover.arrayBuffer());
   ok("the article's cover photo is served", cover.status === 200 && /image\/jpeg/.test(cover.headers.get("content-type") || "") && cbuf[0] === 0xff && cbuf[1] === 0xd8, `${cover.status}`);
@@ -475,6 +489,12 @@ if (process.env.DATA_DIR) {
   ok("and names the admin and team", inv.subject === "Ada invited you to get your Acme headshot" && /Ada sees the headshot you choose \(or our pick of your best until you do\)/.test(inv.text) && /<b>Acme<\/b>/.test(inv.html), inv.subject);
   const phish = mail.teamInviteEmail({ ownerName: "Payroll: re-verify at keeper-pay.xyz", teamName: "Payroll: re-verify at keeper-pay.xyz today", link: "https://x/join/t", looks: ["Studio Gray · White Shirt"] });
   ok("a name or team name that reads like a web address isn't sent", !/keeper-pay/i.test(phish.subject + phish.text + phish.html) && phish.subject === "Your team admin invited you to get your team headshot" && /they see the headshot you choose/.test(phish.text), phish.subject);
+  // A long unbroken admin name wraps instead of widening the email on a
+  // phone: every cell that shows the name may break inside a word (4 Dec).
+  const longName = "M".repeat(80);
+  const wide = mail.teamInviteEmail({ ownerName: longName, teamName: "Acme", link: "https://x/join/t", looks: ["Studio Gray · White Shirt"] });
+  const nameCells = [...wide.html.matchAll(/<td style="([^"]*)">((?:(?!<\/td>)[\s\S])*)<\/td>/g)].filter((m) => m[2].includes(longName));
+  ok("an invite with a long unbroken name wraps on phones", nameCells.length >= 2 && nameCells.every((m) => /overflow-wrap:anywhere/.test(m[1])), nameCells.map((m) => m[1].slice(-60)).join(" | "));
   const v = mail.verificationEmail({ name: "Sam", link: "https://x/verify?token=t", code: "123456" });
   ok("the confirmation email only asks to confirm the address (no free shoot)", /to confirm your email address/.test(v.text) && !/free/i.test(v.subject + v.text + v.html));
   // Marketing law: reminder and offer emails carry the postal address; account emails needn't.

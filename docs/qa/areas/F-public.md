@@ -131,6 +131,7 @@ Every item above was re-checked on 16 Nov (all pass or are known; "no watermark"
 - Location: views/legal.js:66-77.
 - Fix: drop "receipts" (or say Stripe sends receipts), and add a Soro line ("our blog's articles; on the blog page, its script may load from trysoro.com").
 - Reproduced: from reading the code (grep of every sendMail caller).
+- (b) closed 2 Dec: Soro's embed script and its /blog policy were removed; with SORO_FEED_URL unset the server no longer reads Soro either.
 
 **F5 (low, bug): "disappears from the site within about 10 minutes" isn't guaranteed for the home page HTML.**
 - The home page embeds approved customers' names, quotes and image URLs in its HTML (server.js withCustomers). The page is CDN-cached with `stale-while-revalidate=86400` (server.js:2322).
@@ -196,4 +197,4 @@ All area F items pass or are known (13 pages, 6 landing pages, legal, contact, b
 | F-N19 | The prerendered pages match production: run the prerender with Google sign-in set up (the script now stops otherwise); /signup keeps "Continue with Google" (it had been dropped by the 20 Nov prerender; fixed 2 Dec); /blog holds no articles (hardening-tests). |
 | F-N20 | Legacy /blog?post=<unknown> and /blog/<unknown> give the blog 404 page with the latest articles. |
 | F-N21 | The footer year (F9) shows on 1 Jan: re-run the prerender before then, or fix F9. |
-Notes (not fixed): the Soro embed code path, its looser content policy and the daily blog cron are now unused (nothing reaches them while the site has its own articles); the site's own articles have no "modified" date for later edits; the first article's cover is the real estate page's preview card. The privacy policy's provider list (F4b, Soro) can now be revisited.
+Notes: the Soro embed code path, its looser content policy and the daily blog cron were removed on 2 Dec (owner's decision), and the first article got its own cover the same day. Still open: the site's own articles have no "modified" date for later edits (owner: not now).
