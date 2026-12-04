@@ -139,12 +139,12 @@ All 93 earlier items re-checked on 4 Dec against d8a17d8 (OK unless noted below;
 | G-N16 | Invite charge list (inviteCharges) doesn't change invite recipients or wording | code + live invite | OK |
 | G-N17 | Owner offer "until"/"discount" with CR/LF and HTML: escaped in the HTML body | live | OK |
 | G-N18 | Invite email with a long unbroken admin name at 390 px | Playwright | Fixed 4 Dec (G4-1) |
-| G-N19 | Stored Soro articles (blog/…) in the nightly backup | PREFIXES + snapshot | Open question (G4-2) |
+| G-N19 | Stored Soro articles (blog/…) in the nightly backup | PREFIXES + snapshot | Resolved 4 Dec: the articles are now part of the site (G4-2) |
 | G-N20 | README's reminder description matches lib/reminders.js | read | Fixed 4 Dec (G4-3) |
 
 **Found 4 Dec:**
 - **G4-1** (low, fixed 4 Dec): the last block of every email (the invite's note names the admin) had no word wrapping, so an admin name of 30+ unbroken wide letters widened the invitation past a phone screen (390 px: 431 px at 30, 972 px at 80). Now it wraps like the blocks above it. Test: hardening-tests (invite with a long unbroken name).
-- **G4-2** (low, owner question): lib/backup.js PREFIXES has no blog/, so the 22 stored Soro articles (blog/index.json, blog/posts/*, blog/img/*) are in no backup; with Soro discontinued they can't be fetched again.
+- **G4-2** (low, resolved 4 Dec at the owner's choice: the 22 articles and their covers were copied into the site, lib/soro-posts.js and public/blog-covers/, verified identical to the live pages): lib/backup.js PREFIXES has no blog/, so the 22 stored Soro articles (blog/index.json, blog/posts/*, blog/img/*) are in no backup; with Soro discontinued they can't be fetched again.
 - **G4-3** (low, docs, fixed 4 Dec): README said "at most two reminders per account, ever" and "never to unconfirmed"; the code sends up to four kinds (develop, checkout or buy, start, review), and develop, start and review also to paying unconfirmed customers. Also fixed: coverage.md still listed the blog sync among scheduled jobs; server.js cron comments.
 
 ## 2. Findings
