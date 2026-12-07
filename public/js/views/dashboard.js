@@ -110,6 +110,8 @@ export async function confirmOnReturn(root, sessionId, stillHere = () => true) {
     if (res !== RETRY) return res;
     if (!stillHere()) return null;
     root.innerHTML = html`<main id="main" class="container app-main"><div class="empty" role="alert"><h1 class="display h-2" tabindex="-1">We couldn't confirm your payment yet.</h1><p class="lede">It may still be processing, or our server was briefly busy. You won't be charged twice. Try again in a moment.</p><div style="display:flex;justify-content:center"><button class="btn btn-flash" type="button" id="confirmRetry">Try again</button></div></div></main>`.v;
+    // Keyboard and screen-reader users start at the message, next to Try again.
+    root.querySelector("main h1").focus({ preventScroll: true });
     await new Promise((resolve) => root.querySelector("#confirmRetry").addEventListener("click", resolve, { once: true }));
     if (!stillHere()) return null;
   }

@@ -152,7 +152,7 @@ try {
   page = await r.text();
   ok("list: served from the feed", page.includes("data-blog-ssr"));
   ok("list: no Soro script, and a strict page policy", !page.includes("trysoro.com") && !r.headers.get("content-security-policy").includes("trysoro"));
-  ok("list: newest first, invalid item skipped", page.indexOf('href="/blog/what-to-wear"') < page.indexOf('href="/blog/linkedin-photo-tips"') && !page.includes("No address"));
+  ok("list: newest first, invalid item skipped", page.includes('href="/blog/what-to-wear"') && page.indexOf('href="/blog/what-to-wear"') < page.indexOf('href="/blog/linkedin-photo-tips"') && !page.includes("No address"));
   ok("list: titles escaped", page.includes("LinkedIn Photo Tips &amp; Tricks"));
   ok("list: Blog structured data", page.includes('"@type":"Blog"'));
 

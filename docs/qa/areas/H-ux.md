@@ -125,6 +125,20 @@ All 96 items were re-checked on 18 Nov (sweep of 42 signed-in states x 5 sizes x
 | 104 | Keep-plus checkout price with a pick credit | stand-in Stripe form | OK |
 | 105 | Team page 30 s refresh focus right after an action | keyboard | buttons without an id lose focus on the next tick (open, with H8-04) |
 
+### Added at the nightly re-check of 7 Dec 2026
+
+Re-checked 7 Dec against 6449b17: 445 loads (47 states at 320/390/1280, light and dark, 200% text at 390/1280; 9 owner and join states), axe 0 violations, 0 overflow. Still open: H8-01 (reminders checkbox, fill slots, after Develop, removing an upload, Send for review, Show more), H8-04 (team Change/Send/Cancel, showcase, item 105), H8-06, H8-11, H8-12. Confirmed fixed: H8-02, H8-03, H8-07, H8-09; offline in-app navigation now shows a plain message with Reload. Not re-run: 22-23, 44, 90, 97 (need QAFAIL or a legacy preview) and some two-tab/slow-network items.
+
+| # | Item | How checked | Result |
+|---|---|---|---|
+| 106 | "We couldn't confirm your payment yet" on return to the dashboard, a shoot and the team page (confirm forced to 503): wording, role=alert, axe, 320 px, Try again | browser, 320/390, light and dark | OK; focus fixed 7 Dec (H1207-1) |
+| 107 | Try again after Stripe's webhook applied the payment over 2 min earlier | browser | "This payment was already applied to your account." OK |
+| 108 | Blog signed in: 25 articles, signed-in nav, article page, Back | sweep + script | OK (links load fresh by design) |
+| 109 | Join with an invitation for another address | browser | OK, names both, "Sign out and continue" |
+| 110 | Error shoot with 2 held-back frames: tips dialog on load | keyboard | OK (Escape: known H8-06) |
+| 111 | Looks: remove a look by keyboard | keyboard | focus to the h1, acceptable |
+| 112 | Shoot and team page return with a foreign or invalid session after a 503 | browser | clear error toast, OK |
+
 ## 2. Findings
 
 **H8-01 (medium, bug): `busy()` and repaints drop keyboard focus to `<body>` after in-place actions.**
@@ -224,3 +238,4 @@ Note: the working tree has uncommitted changes in lib/*.js, public/js/app.js and
 - **H18-5** (low, fixed 20 Nov at the owner's request: buttons named with the reviewer): owner review buttons read only "Approve"/"Decline"/"Delete" (no reviewer name).
 - **H18-6** (low, fixed 18 Nov): with grading unfinished and no earlier grades, the lead line said scores "will appear here once the AI review completes" next to the "grading didn't finish" banner. Open: the banner has no role, so a retry that fails again isn't announced.
 - **H18-7** (low, fixed 20 Nov at the owner's request: neutral heading and Try again on join, team, review and owner review pages for 5xx/network errors; the grading banner has role=status): a time-out on the join page shows "This invitation doesn't work"; the team page and /app/review show the time-out message with no Try again.
+- **H1207-1** (low, fixed 7 Dec): on the "We couldn't confirm your payment yet" screen (return from checkout to the dashboard, a shoot or the team page, when the confirm fails with a server or network error), focus stayed on the page body, both when it first appeared and after a Try again that failed again; the h1 had tabindex="-1" but was never focused, so keyboard users had to tab through the nav to reach Try again. Now the heading takes focus each time the screen is shown (dashboard.js confirmOnReturn). Test: homepage-tests (layout-ci).

@@ -27,7 +27,7 @@ Repo /home/user/keeperheadshots @ d1c7ac7. Stack: start-stack.sh 3616 4616 2616 
 | lib/prerendered.js identical to the live client render (all 13 PAGES) | re-captured with prerender.js logic, string compare | OK: all SAME |
 | Home page hydrate keeps server markup (signed-in: nav + /signup hrefs only) | code read app.js:183-230, landing.js:307 | OK; footer year then stays as prerendered: F9 |
 | JSON-LD parses on every page; FAQPage questions and answers equal the visible FAQ on all 7 FAQ pages | crawl compares ld vs details | OK |
-| Blog without Soro (discontinued 1 Dec; feed setting removed): /blog lists the site's own articles (lib/site-posts.js) with the stored ones; an unknown /blog/<slug> or ?post= is the blog 404 page, noindex (was the 200 embed before 1 Dec) | curl | OK (2 Dec) |
+| Blog without Soro (discontinued 1 Dec; feed setting removed): /blog lists the site's own articles (lib/site-posts.js, with the 22 Soro articles in lib/soro-posts.js since 4 Dec; a stored copy only for a slug not in the code); an unknown /blog/<slug> or ?post= is the blog 404 page, noindex (was the 200 embed before 1 Dec) | curl | OK (2 Dec) |
 | Blog from feed: index, article (title, canonical, description, og article image, BlogPosting, breadcrumbs), 404 article page, ?post= 301, uppercase 301, images, sitemap, cron sync, unpublish, empty or failed feed kept | blog-tests copy 61/61 + browser | OK |
 | Blog client takes over the SSR main (title kept, footer added), CTA "/#pricing" link, link rewriting | browser | OK |
 | Blog CTA copy "Packages start at $14.50 … money-back guarantee" | read | OK |
@@ -191,7 +191,7 @@ All area F items pass or are known (13 pages, 6 landing pages, legal, contact, b
 
 | Item | Check |
 |---|---|
-| F-N16 | The site's own articles (lib/site-posts.js): listed newest first with stored ones (an own slug wins over a stored one); title, description, canonical, og:article and image, BlogPosting and breadcrumbs; in /blog/sitemap.xml and /api/search; every product claim checked against the code. |
+| F-N16 | The site's own articles (lib/site-posts.js): listed newest first, the copied Soro articles included (an own slug wins over a stored one); title, description, canonical, og:article and image, BlogPosting and breadcrumbs; in /blog/sitemap.xml and /api/search; every product claim checked against the code. |
 | F-N17 | Storage failing: a stored article answers 503 "try again" kept by no cache (not a CDN-cached 404); the site's own articles still load; the list and blog sitemap aren't cached (fixed 2 Dec; blog-tests). |
 | F-N18 | /blog and /blog/<slug> make no third-party requests and get the site's normal content policy. |
 | F-N19 | The prerendered pages match production: run the prerender with Google sign-in set up (the script now stops otherwise); /signup keeps "Continue with Google" (it had been dropped by the 20 Nov prerender; fixed 2 Dec); /blog holds no articles (hardening-tests). |

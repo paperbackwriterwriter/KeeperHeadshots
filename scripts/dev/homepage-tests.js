@@ -259,11 +259,28 @@ try {
     await page.locator("#confirmRetry").waitFor();
     // (Not "went through": Stripe may be down or the payment processing; 27 Nov.)
     assert.match(await page.locator("main h1").innerText(), /We couldn't confirm your payment yet/);
+    // (7 Dec: focus starts at the message, not the page body.)
+    assert.equal(await page.evaluate(() => document.activeElement?.tagName + "|" + document.activeElement?.textContent.trim()), "H1|We couldn't confirm your payment yet.");
     await page.locator("#confirmRetry").click();
     await page.locator(".toast.success").first().waitFor();
     assert.match(await page.locator(".toast.success").first().innerText(), /3 shoots added/);
     assert.equal(calls, 2);
     pass("a confirm that fails after paying says so and Try again adds it");
+    await context.close();
+  }
+  // 7 Dec: a Try again that fails again shows the message again, with focus
+  // back on it.
+  {
+    const context = await contextFor({ width: 390, signedIn: true });
+    let calls = 0;
+    await context.route("**/api/billing/confirm", (route) => (++calls, route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Busy" }) })));
+    const page = await context.newPage();
+    await page.goto(BASE + "/app?checkout=success&session_id=cs_test_retry_again");
+    await page.locator("#confirmRetry").waitFor();
+    await page.locator("#confirmRetry").click();
+    await page.waitForFunction(() => document.activeElement?.tagName === "H1" && /couldn't confirm/.test(document.activeElement.textContent), null, { timeout: 8000 });
+    assert.equal(calls, 2);
+    pass("a Try again that fails again puts focus back on the message");
     await context.close();
   }
   // 27 Nov (owner): the same Try again on a shoot page's and the team page's
@@ -279,6 +296,8 @@ try {
     await page.goto(`${BASE}${path}?checkout=success&session_id=cs_test_retry_${calls}`);
     await page.locator("#confirmRetry").waitFor();
     assert.match(await page.locator("main h1").innerText(), /We couldn't confirm your payment yet/);
+    // (7 Dec: focus starts at the message, not the page body.)
+    assert.equal(await page.evaluate(() => document.activeElement?.tagName + "|" + document.activeElement?.textContent.trim()), "H1|We couldn't confirm your payment yet.");
     await page.locator("#confirmRetry").click();
     await page.locator(".toast.success").first().waitFor();
     assert.match(await page.locator(".toast.success").first().innerText(), /3 shoots added/);

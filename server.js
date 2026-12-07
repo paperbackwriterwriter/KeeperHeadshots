@@ -2612,7 +2612,8 @@ const CSP = [
   "form-action 'self' https://www.facebook.com",
   "frame-ancestors 'none'",
 ].join("; ");
-// The blog's images (copies of the stored Soro articles' images, lib/blog.js).
+// Images of stored Soro articles (lib/blog.js); the site's own articles,
+// the copied Soro ones included, use /blog-covers/ instead.
 // The name is a hash of the original address, so a file never changes.
 app.get("/blog/img/:name", async (req, res) => {
   const buf = await blogImage(req.params.name).catch(() => null);
