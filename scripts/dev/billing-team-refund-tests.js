@@ -462,7 +462,10 @@ try {
       return out;
     };
   };
-  const today = () => `stats/days/${new Date().toISOString().slice(0, 10)}.json`;
+  // The day's stats file is named by the date in the stats time zone
+  // (lib/stats.js, Chicago), which differs from the UTC date in the evening.
+  const { TIME_ZONE } = await import("../../lib/stats.js");
+  const today = () => `stats/days/${new Date().toLocaleDateString("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" })}.json`;
 
   await test("a purchase whose account write timed out but landed is booked once on the retry", async () => {
     const uid = "usr_land_buy";
