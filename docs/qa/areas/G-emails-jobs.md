@@ -141,6 +141,7 @@ All 93 earlier items re-checked on 4 Dec against d8a17d8 (OK unless noted below;
 | G-N18 | Invite email with a long unbroken admin name at 390 px | Playwright | Fixed 4 Dec (G4-1) |
 | G-N19 | Stored Soro articles (blog/…) in the nightly backup | PREFIXES + snapshot | Resolved 4 Dec: the articles are now part of the site (G4-2) |
 | G-N20 | README's reminder description matches lib/reminders.js | read | Fixed 4 Dec (G4-3) |
+| G-N21 | With SORO_FEED_URL unset, the blog reads no storage: only the site's articles; a storage outage leaves the blog normal and cached | blog-tests | OK (owner, 9 Dec: the 7 Dec question answered) |
 
 **Found 4 Dec:**
 - **G4-1** (low, fixed 4 Dec): the last block of every email (the invite's note names the admin) had no word wrapping, so an admin name of 30+ unbroken wide letters widened the invitation past a phone screen (390 px: 431 px at 30, 972 px at 80). Now it wraps like the blocks above it. Test: hardening-tests (invite with a long unbroken name).

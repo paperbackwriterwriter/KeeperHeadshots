@@ -422,6 +422,8 @@ async function accountChanged() {
   document.querySelectorAll("[data-empty-dash]").forEach((el) => (el.outerHTML = emptyDashboard().v));
   // The account page's "Confirm your email" panel goes once it's confirmed.
   if (state.user?.mailboxConfirmed) document.querySelectorAll("[data-verify-panel]").forEach((el) => el.remove());
+  // …and so does the "Is your email address right?" banner (or it's changed).
+  if (state.user?.mailboxConfirmed !== false) document.querySelectorAll("[data-typo-banner]").forEach((el) => el.remove());
   // (If the focused control went with a swapped panel, focus the heading.)
   if (hadFocus && hadFocus !== document.body && !document.body.contains(hadFocus)) {
     const h = document.querySelector("#main h1, main h1");

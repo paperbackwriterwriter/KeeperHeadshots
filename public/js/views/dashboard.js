@@ -1,6 +1,7 @@
 import { html, icon, api, state, media, relTime, toast, example, spinner, busy, showRefundNotice } from "../core.js";
 import { pixel } from "../pixel.js";
 import { PACKAGES, MIN_CHECK_SCORE, FROM_PRICE, packageAddedNote } from "../shared/catalog.js";
+import { emailSuggestion } from "../shared/email-typo.js";
 
 const STATUS = {
   draft: ["badge", "Photo check pending"],
@@ -17,6 +18,31 @@ export function aiBanner() {
   if (vision && imaging) return "";
   return html`<div class="banner banner-warn" role="status">${icon("circle-alert")}<div><b>The AI studio is temporarily unavailable.</b>Photo checks and new shoots will be back shortly. Sample shoots below still show the full experience.</div></div>`;
 }
+
+// An unconfirmed account whose address looks mistyped (…@yahoo.con) can't
+// get our emails, codes included, so it's asked after sign-in to check the
+// address, with a way to change it (owner, 9 Dec). "It's right" hides it in
+// this browser for that address. Marked data-typo-banner so app.js removes it
+// once the address is confirmed or changed.
+const typoKey = (u) => `kh-typo-ok:${u.id}:${u.email}`;
+export function emailTypoBanner() {
+  const u = state.user;
+  if (!u || u.demo || u.mailboxConfirmed !== false) return "";
+  const fix = emailSuggestion(u.email);
+  if (!fix) return "";
+  try {
+    if (localStorage.getItem(typoKey(u))) return "";
+  } catch {}
+  return html`<div class="banner banner-warn" data-typo-banner role="region" aria-label="Check your email address">${icon("mail")}<div><b>Is your email address right?</b>Your account uses <span style="overflow-wrap:anywhere">${u.email}</span>. Did you mean <span style="overflow-wrap:anywhere">${fix}</span>? Until it's fixed, we can't send you anything, including receipts and codes.<div class="banner-actions"><a class="btn btn-flash btn-sm" href="/app/account?change=email" data-link>Change my email</a><button class="btn btn-ghost btn-sm" type="button" data-typo-ok>It's right</button></div></div></div>`;
+}
+document.addEventListener("click", (e) => {
+  const ok = e.target.closest?.("[data-typo-ok]");
+  if (!ok || !state.user) return;
+  try {
+    localStorage.setItem(typoKey(state.user), "1");
+  } catch {}
+  ok.closest("[data-typo-banner]")?.remove();
+});
 
 // Explains what the account can do right now (packages, demo, credits).
 // `mode` "blocked": only while the account can't develop (the banner goes
@@ -176,6 +202,7 @@ export async function renderDashboard({ root, navigate }) {
       <a class="btn btn-flash btn-lg" href="/app/new" data-link>${icon("plus")} New shoot</a>
     </div>
     ${aiBanner()}
+    ${emailTypoBanner()}
     ${planBanner()}
     <div class="shoots" aria-busy="true">
       ${[0, 1, 2].map(() => html`<div class="shoot-card" style="pointer-events:none"><div class="shoot-cover skel" style="border-radius:0"></div><div class="shoot-body" style="display:block"><div class="skel skel-line" style="width:60%"></div><div class="skel skel-line" style="width:35%"></div></div></div>`)}

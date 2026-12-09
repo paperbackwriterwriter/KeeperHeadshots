@@ -239,8 +239,8 @@ try {
   ok("site article: its own page", r.status === 200 && page.includes("<h1 class=\"display h-1\">Real Estate Agent Headshots for Signs and Listings</h1>") && page.includes('<link rel="canonical" href="https://keeperheadshots.com/blog/real-estate-agent-headshots" />') && page.includes('src="/blog-covers/real-estate-agent-headshots.jpg"') && page.includes('href="/real-estate-headshots"'));
   ok("site article: in the sitemap", (await (await get("/blog/sitemap.xml")).text()).includes("/blog/real-estate-agent-headshots</loc>"));
 
-  // Without the feed setting (Soro discontinued), the stored articles are
-  // still shown next to the site's own, and the feed isn't read.
+  // Without the feed setting (Soro discontinued), only the site's own
+  // articles are shown: storage isn't read at all (owner, 9 Dec).
   {
     const P2 = APP_PORT + 1;
     const app2 = spawn(process.execPath, ["server.js"], {
@@ -254,16 +254,16 @@ try {
         await sleep(250);
       }
       const list2 = await (await g2("/blog")).text();
-      ok("no feed setting: stored and site articles both listed", list2.includes("data-blog-ssr") && list2.includes("/blog/one-a") && list2.includes("/blog/real-estate-agent-headshots") && !list2.includes("soro-blog"));
-      ok("no feed setting: a stored article still served", (await g2("/blog/one-a")).status === 200);
+      ok("no feed setting: only the site's articles listed", list2.includes("data-blog-ssr") && !list2.includes("/blog/one-a") && list2.includes("/blog/real-estate-agent-headshots") && !list2.includes("soro-blog"));
+      ok("no feed setting: a stored-only article is not found", (await g2("/blog/one-a")).status === 404);
     } finally {
       app2.kill();
     }
   }
 
-  // 2 Dec: when the stored articles can't be read (a storage outage), a stored
-  // article is "try again" (503, kept by no cache), not a cached "not found";
-  // the site's own articles still load, and the sitemap isn't kept.
+  // A storage outage (the stored index unreadable) doesn't touch the blog
+  // while the feed is off: everything answers normally (9 Dec; before, a
+  // stored article was "try again" and nothing was cached).
   {
     const indexFile = path.join(DATA, "blog", "index.json");
     const good = fs.readFileSync(indexFile);
@@ -279,12 +279,11 @@ try {
         if (await g3("/api/version").then((x) => x.ok, () => false)) break;
         await sleep(250);
       }
-      const stored = await g3("/blog/one-a");
-      ok("storage failing: a stored article is 503, not kept by the CDN", stored.status === 503 && stored.headers.get("vercel-cdn-cache-control") === "no-store" && /no-store/.test(stored.headers.get("cache-control") || "") && stored.headers.get("retry-after") === "120", `${stored.status} ${stored.headers.get("vercel-cdn-cache-control")}`);
-      ok("storage failing: the site's own article still loads", (await g3("/blog/real-estate-agent-headshots")).status === 200);
+      ok("storage failing, feed off: a stored-only article is a plain not found", (await g3("/blog/one-a")).status === 404);
+      ok("storage failing, feed off: the site's own article loads", (await g3("/blog/real-estate-agent-headshots")).status === 200);
       const list = await g3("/blog");
-      ok("storage failing: the list isn't kept by the CDN", list.status === 200 && list.headers.get("vercel-cdn-cache-control") === "no-store");
-      ok("storage failing: the sitemap isn't kept", /no-store/.test((await g3("/blog/sitemap.xml")).headers.get("cache-control") || ""));
+      ok("storage failing, feed off: the list is cached as usual", list.status === 200 && list.headers.get("vercel-cdn-cache-control") !== "no-store", `${list.headers.get("vercel-cdn-cache-control")}`);
+      ok("storage failing, feed off: the sitemap is cached as usual", !/no-store/.test((await g3("/blog/sitemap.xml")).headers.get("cache-control") || ""));
     } finally {
       app3.kill();
       fs.writeFileSync(indexFile, good);

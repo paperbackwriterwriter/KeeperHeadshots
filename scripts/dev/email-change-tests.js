@@ -294,6 +294,42 @@ try {
       assert.equal((await users.byId(user.id)).email, `ui${tag}@gmail.com`);
       await context.close();
       pass("the Account page changes the email: hint, code, reload, result");
+      // An unconfirmed account on a mistyped address is asked to check it
+      // after sign-in; "It's right" hides it; a confirmed one isn't asked.
+      const typo = await users.create({ id: id("usr"), name: "Typo QA", email: `typo${tag}@yahoo.con`, createdAt: new Date().toISOString(), emailVerified: false, password: await hashPassword("password123") });
+      const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      await ctx2.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+      const tc = cookieFor(typo);
+      await ctx2.addCookies([{ name: "ahg_session", value: tc.slice("ahg_session=".length), url: BASE }]);
+      const p2 = await ctx2.newPage();
+      await p2.goto(`${BASE}/app`);
+      await p2.locator("[data-typo-banner]").waitFor();
+      assert.match(await p2.locator("[data-typo-banner]").innerText(), /Did you mean typo\d+@yahoo\.com\?/);
+      assert.ok(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the banner fits a phone");
+      await p2.click("[data-typo-banner] a");
+      await p2.locator("#emailChange").waitFor({ state: "visible" });
+      assert.equal(await p2.evaluate(() => document.activeElement.id), "newEmail", "the change form opens");
+      assert.equal(new URL(p2.url()).search, "", "the opening parameter is removed");
+      await p2.goto(`${BASE}/app/new`);
+      await p2.locator("[data-typo-banner]").waitFor();
+      await p2.click("[data-typo-ok]");
+      assert.equal(await p2.locator("[data-typo-banner]").count(), 0);
+      await p2.goto(`${BASE}/app`);
+      await p2.locator("main h1").waitFor();
+      await p2.waitForTimeout(300);
+      assert.equal(await p2.locator("[data-typo-banner]").count(), 0, "\"It's right\" is remembered");
+      await ctx2.close();
+      const fine = await person({ verified: false });
+      const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      await ctx3.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+      await ctx3.addCookies([{ name: "ahg_session", value: fine.cookie.slice("ahg_session=".length), url: BASE }]);
+      const p3 = await ctx3.newPage();
+      await p3.goto(`${BASE}/app`);
+      await p3.locator("main h1").waitFor();
+      await p3.waitForTimeout(300);
+      assert.equal(await p3.locator("[data-typo-banner]").count(), 0, "no banner for an ordinary address");
+      await ctx3.close();
+      pass("a mistyped, unconfirmed address is flagged after sign-in, opens the change form, and can be dismissed");
     } finally {
       await browser.close();
     }

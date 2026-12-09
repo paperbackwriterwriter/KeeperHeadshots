@@ -676,6 +676,8 @@ p, li, dd, .lede, figcaption { text-wrap: pretty; }
 .banner { flex-wrap: wrap; overflow-wrap: anywhere; }
 .banner > div { flex: 1 1 13rem; min-width: 0; }
 .banner .btn { margin-left: auto; white-space: nowrap; flex: none; }
+.banner-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-3); }
+.banner .banner-actions .btn { margin-left: 0; }
 
 /* Shoot cards */
 .shoots { display: grid; grid-template-columns: repeat(12, 1fr); gap: var(--s-5); }

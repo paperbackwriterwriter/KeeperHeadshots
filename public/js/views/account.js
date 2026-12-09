@@ -272,6 +272,14 @@ export function renderAccount({ root, navigate }) {
     else editEmail?.focus();
   };
   editEmail?.addEventListener("click", () => openEmailChange(emailPanel.hidden));
+  // Opened from the "Is your email address right?" banner (/app/account?change=email).
+  const params = new URLSearchParams(location.search);
+  if (params.get("change") === "email" && emailPanel) {
+    params.delete("change");
+    history.replaceState(history.state, "", `${location.pathname}${params.size ? `?${params}` : ""}`);
+    openEmailChange(true);
+    emailPanel.scrollIntoView({ block: "start" });
+  }
   $("[data-open-email-change]", root)?.addEventListener("click", () => {
     openEmailChange(true);
     emailPanel.scrollIntoView({ block: "start" });

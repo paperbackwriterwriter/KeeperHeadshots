@@ -5,7 +5,7 @@ import { $, $$, html, raw, icon, api, state, toast, media, squareMedia, sizeMedi
 import { BACKDROPS, OUTFITS, MAX_LOOKS as MAX_LOOKS_ALL, MAX_RESUMES, MIN_CHECK_SCORE, RECOMMENDED_CHECK_SCORE, TAKES_PER_LOOK, MAX_SELFIES, PACKAGES, PREVIEW_OFFERS, FROM_PRICE, lookFor, usd, keepPlusPrice, keepCreditFor } from "../shared/catalog.js";
 import { wasPrice } from "./price.js";
 import { portraitDataURL } from "../shared/portrait.js";
-import { aiBanner, planBanner, confirmOnReturn } from "./dashboard.js";
+import { aiBanner, planBanner, confirmOnReturn, emailTypoBanner } from "./dashboard.js";
 import { currentFormat, formatPicker, formatHrefs, formatName, saveFormat, downloadAll, guardDownloadLinks } from "./format.js";
 import { mountShare } from "./share.js";
 
@@ -1405,6 +1405,7 @@ function renderUpload({ root, navigate }) {
   root.innerHTML = html`<main id="main" class="container app-main view-enter">
     ${stepper(0)}
     ${aiBanner()}
+    ${emailTypoBanner()}
     ${reshootOf ? "" : planBanner()}
     <div class="studio-grid">
       <div>
