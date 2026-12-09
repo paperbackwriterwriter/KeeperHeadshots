@@ -230,6 +230,9 @@ export function renderLanding({ root, hydrate = false }) {
       </div>
     </section>
 
+    <!-- Reviews: filled in only once a customer's review is approved (lib/reviews.js); before pricing, so it's seen before the choice -->
+    <section class="section" id="reviews" style="padding-top:0" aria-labelledby="reviewsTitle" hidden></section>
+
     <!-- Pricing -->
     <section class="section" id="pricing" style="padding-top:0">
       <div class="container">
@@ -267,9 +270,6 @@ export function renderLanding({ root, hydrate = false }) {
 
     <!-- Customer results: filled in only when customers have shared some (lib/showcase.js) -->
     <section class="section" id="customers" style="padding-top:0" aria-labelledby="customersTitle" hidden></section>
-
-    <!-- Reviews: filled in only once a customer's review is approved (lib/reviews.js) -->
-    <section class="section" id="reviews" style="padding-top:0" aria-labelledby="reviewsTitle" hidden></section>
 
     <!-- FAQ -->
     <section class="section" id="faq" style="padding-top:0">
