@@ -308,6 +308,9 @@ if (process.env.DATA_DIR) {
     const body = await r.text();
     const file = "public" + p.image.src;
     const meta = fs.existsSync(file) ? await sharp(file).metadata() : null;
+    // Every cover has a description, shown on its page (9 Dec).
+    const alt = p.image.alt.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+    ok(`site article ${p.slug}: its cover is described`, p.image.alt.trim().length >= 20 && body.includes(`alt="${alt}"`), JSON.stringify(p.image.alt));
     ok(`site article ${p.slug}: page, sitemap and cover`, r.status === 200 && body.includes(">" + p.title.replace(/&/g, "&amp;") + "</h1>") && blogMap.includes(`/blog/${p.slug}</loc>`) && p.image.src.startsWith("/") && meta?.width === p.image.width && meta?.height === p.image.height, `${r.status} ${file} ${meta?.width}x${meta?.height}`);
   }
   // Soro's feed is no longer read on a schedule (2 Dec).

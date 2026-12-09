@@ -430,13 +430,6 @@ p, li, dd, .lede, figcaption { text-wrap: pretty; }
 .inverse .light-island .eyebrow, .inverse .light-island .muted, .inverse .light-island .lede { color: var(--text-muted); }
 .inverse ::selection { background: var(--paper-100); color: var(--ink-950); }
 
-/* Stats band */
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-.stat { padding: var(--s-6) var(--s-5); border-left: 1px solid var(--border); }
-.stat:first-child { border-left: 0; padding-left: 0; }
-.stat .num { font-family: var(--font-display); font-size: min(var(--fs-2xl), 11vw); line-height: 1; font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.02em; }
-.stat .lbl { margin-top: var(--s-2); font-size: var(--fs-sm); color: var(--text-muted); }
-
 /* Steps */
 .steps { display: grid; grid-template-columns: 0.8fr 1.2fr; gap: var(--s-8); }
 .steps-sticky { position: sticky; top: 120px; align-self: start; }
@@ -1206,9 +1199,6 @@ dialog.lightbox[open] { animation: zoomIn var(--dur-3) var(--ease-out); }
   .steps-sticky { position: static; }
   .sheet { margin: var(--s-4) auto 0; max-width: 480px; }
   .sheet-controls { max-width: 480px; margin: 12px auto 0; justify-content: center; }
-  .stats { grid-template-columns: repeat(2, 1fr); }
-  .stat:nth-child(3) { border-left: 0; padding-left: 0; }
-  .stat:nth-child(n + 3) { border-top: 1px solid var(--border); }
   .pricing { grid-template-columns: 1fr; max-width: 480px; margin-inline: auto; }
   .plan-pop { order: -1; }
   .compare { grid-template-columns: 1fr; }

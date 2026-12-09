@@ -117,20 +117,6 @@ export function renderLanding({ root, hydrate = false }) {
       </div>
     </section>
 
-    <!-- Stats -->
-    <section class="section-tight" aria-label="Keeper Headshots at a glance">
-      <div class="container">
-        <div class="stats">
-          ${[
-            ["3", "AI passes on every shoot"],
-            ["4", "Looks per shoot"],
-            ["< 15 min", "Typical turnaround"],
-            [FROM_PRICE, "vs. $200+ at a studio"],
-          ].map(([n, l], i) => html`<div class="stat" data-reveal style="--i:${i}"><div class="num">${n}</div><div class="lbl">${l}</div></div>`)}
-        </div>
-      </div>
-    </section>
-
     <!-- How it works -->
     <section class="section" id="how">
       <div class="container steps">
