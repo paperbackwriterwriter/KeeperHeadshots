@@ -53,7 +53,7 @@ Repo /home/user/keeperheadshots @ d1c7ac7. Stack: start-stack.sh 3616 4616 2616 
 | 6 backdrops, 9 outfits; every named look exists; example captions match the example prompts (strip, re, cv, md, lw, team) | catalog.js, examples.js | OK |
 | White Coat / Scrubs offered to everyone; no badges or logos | studio.js lists all OUTFITS; prompts | OK |
 | Anything that drifts is retaken automatically | pipeline.js QA_ATTEMPTS=3 | OK |
-| "3 AI passes on every shoot" (README says four AI steps; generation not counted) | pipeline | OK (check, gate, review) |
+| ~~"3 AI passes on every shoot"~~ (the home page's stats row was removed on 9 Dec; the phrase no longer appears anywhere) | — | retired |
 | < 15 min / a few minutes / in minutes | not measurable locally | OK (no contradiction between pages) |
 | Portrait 3:4 + square 1:1; format portrait/square/both, switch on results page or account | format.js, account.js, studio.js | OK; LinkedIn "Both versions download together": **F10** |
 | LinkedIn ≥400×400 square; linkedin 800×800 size | server.js SIZES | OK |

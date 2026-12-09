@@ -44,6 +44,8 @@ try {
   await test("sign-up after \"Choose <package>\" shows that package and its price", async () => {
     const box = page.locator("#chosenPackage");
     assert.match(await box.innerText(), /Starter package[\s\S]*3 shoots · up to 24 headshots[\s\S]*\$14\.50[\s\S]*one-time/);
+    // The full price crossed out, as on every other price of a package.
+    assert.equal(await box.locator(".price-was del").innerText(), "$29");
     assert.equal(await page.locator(".auth-pkg-change a").getAttribute("href"), "/#pricing");
     await page.goto(`${BASE}/signup`);
     await page.locator("#authForm").waitFor();
@@ -61,6 +63,7 @@ try {
       "a@hotmial.com": "a@hotmail.com", "a@outlok.com": "a@outlook.com", "A.B@GMAIL.CON": "A.B@gmail.com", "a@company.con": "a@company.com",
       "a@gmail.com": "", "a@ymail.com": "", "a@ymail.con": "a@ymail.com", "a@me.com": "", "a@live.com": "", "a@email.com": "",
       "a@company.co": "", "a@work.cm": "", "a@horizon.com": "", "a@gmail.co.uk": "", "a@mail.company.com": "", "not an email": "",
+      "a@cloud.com": "", "a@wahoo.com": "", "a@gmail.cpm": "a@gmail.com", "a@yahoo.cim": "a@yahoo.com", "a@hotmail.c0m": "a@hotmail.com", "a@gmail.coml": "a@gmail.com", "a@firm.ccom": "a@firm.com",
     };
     for (const [typed, want] of Object.entries(cases)) assert.equal(emailSuggestion(typed), want, typed);
   });
@@ -88,6 +91,49 @@ try {
     await page.click("#submit");
     await page.waitForURL(/\/app\/buy\/starter/);
     assert.equal(sent, 1, "the second send goes through");
+  });
+
+  await test("the email suggestion: described, hidden while typing, never for an invitation's address, and sign-in isn't held", async () => {
+    const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctx2.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+    const p = await ctx2.newPage();
+    await p.goto(`${BASE}/signup`);
+    await p.locator("#authForm").waitFor();
+    await p.fill("#email", "jo@gmial.com");
+    await p.press("#email", "Tab");
+    assert.equal(await p.getAttribute("#email", "aria-describedby"), "emailHint");
+    // Edited by hand: the old suggestion goes away until the field is left.
+    await p.focus("#email");
+    await p.fill("#email", "john@gmial.com");
+    assert.ok(await p.locator("#emailHint").isHidden());
+    assert.equal(await p.getAttribute("#email", "aria-describedby"), null);
+    await p.press("#email", "Tab");
+    await p.click("#useSuggestion");
+    assert.equal(await p.inputValue("#email"), "john@gmail.com", "one tap after an edit fills it in");
+    // A long suggested address wraps at 200% text on a phone.
+    await p.addStyleTag({ content: "html{font-size:200%}" });
+    await p.fill("#email", "someone.with.a.long.name@gmial.con");
+    await p.press("#email", "Tab");
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scrolling");
+    // A team invitation's address is used as given.
+    await p.goto(`${BASE}/signup?next=%2Fjoin&email=${encodeURIComponent("pat@gmial.com")}`);
+    await p.locator("#authForm").waitFor();
+    await p.focus("#email");
+    await p.press("#email", "Tab");
+    assert.ok(await p.locator("#emailHint").isHidden(), "no suggestion for the invited address");
+    // Sign-in shows the suggestion but sends at once (the address on file
+    // may be the one with the typo).
+    await p.goto(`${BASE}/signin`);
+    await p.locator("#authForm").waitFor();
+    let tries = 0;
+    p.on("request", (r) => r.url().endsWith("/api/auth/signin") && tries++);
+    await p.fill("#email", "someone@yahoo.con");
+    await p.fill("#password", "password123");
+    await p.click("#submit");
+    await p.locator("#formAlert").waitFor({ state: "visible" });
+    assert.equal(tries, 1, "sign-in isn't held");
+    assert.ok(await p.locator("#emailHint").isVisible());
+    await ctx2.close();
   });
 
   await test("a new account's New shoot page offers the packages, not a photo picker", async () => {

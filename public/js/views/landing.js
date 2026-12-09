@@ -335,8 +335,19 @@ async function customerReviews() {
     slot.replaceChildren();
     return;
   }
+  const wasHidden = slot.hidden;
   slot.innerHTML = reviewsInner(data);
   slot.hidden = false;
+  reaim(slot, wasHidden);
+}
+
+// Opened at a section below one that has just appeared (/#pricing below the
+// reviews, /#faq below both), whose scroll (perhaps still a smooth one) was
+// aimed before the section appeared: go to it again, at once, unless the
+// visitor has had time to scroll somewhere themselves.
+function reaim(slot, wasHidden) {
+  const target = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+  if (wasHidden && target && performance.now() - rendered < 3000 && slot.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) target.scrollIntoView({ block: "start", behavior: "instant" });
 }
 
 // Headshots customers shared with their permission, once approved. The
@@ -359,11 +370,7 @@ async function customerResults() {
   const wasHidden = slot.hidden;
   slot.innerHTML = customersInner(entries);
   slot.hidden = false;
-  // Opened at a section below this one (/#faq), whose scroll (perhaps still
-  // a smooth one) was aimed before the section appeared: go to it again, at
-  // once, unless the visitor has had time to scroll somewhere themselves.
-  const target = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
-  if (wasHidden && target && performance.now() - rendered < 3000 && slot.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) target.scrollIntoView({ block: "start", behavior: "instant" });
+  reaim(slot, wasHidden);
 }
 
 // The wardrobe strip's photos are lazy, but most of them sit outside the

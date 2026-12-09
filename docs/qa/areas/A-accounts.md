@@ -151,6 +151,13 @@ All 120 items were re-checked on 20 Nov: pass or known (A1-04, A1-06, A1-07, A1-
 | N15 | Account page reminder copy matches lib/reminders.js | read | OK |
 | N16 | The Account page review link only for accounts that can review | probe | 100%-off buyer was linked to a page that refuses them (A20-6); fixed 20 Nov |
 | N17 | Run note: demo-tests needs a stack without Stripe keys (qa-stack's mock Stripe breaks its checkout step) | — | note |
+| N18 | Sign-up after "Choose <package>": the box names the package, shoots, headshots, full price crossed out and sale price from the catalog; "Change package" goes to /#pricing; no box on sign-in, plain sign-up, /join or the preview offers | pay-first-browser-tests + browser | OK (9 Dec; crossed-out price added that night) |
+| N19 | Email suggestions (public/js/shared/email-typo.js): true fixes (gmial, yahoo.con, .cpm, .c0m…) and no false alarms on real domains (cloud.com, wahoo.com, ymail, me.com, company.co, gmail.co.uk) | pay-first-browser-tests | OK (9 Dec; cloud.com and wahoo.com were flagged, fixed) |
+| N20 | Sign-up holds a send once for a suggested address, a tap fills it in, the second send goes through; sign-in shows the hint but isn't held; a team invitation's address gets no suggestion; a hostile ?email= is escaped | pay-first-browser-tests + browser | OK (9 Dec; sign-in hold and invitation address fixed that night) |
+| N21 | The hint at 320/390 px and 200% text with a 30+ character address: no sideways scrolling | pay-first-browser-tests | OK (fixed 9 Dec) |
+| N22 | Hint accessibility: the field is described by the hint while it shows; a held send redraws it (announced); typing hides an out-of-date hint | pay-first-browser-tests + axe | OK (fixed 9 Dec) |
+| N23 | Owner question: forgot-password has no typo hint, and an account whose stored address has a typo has no way to change it | read | question |
+| N24 | Unsubscribe when the account update fails on storage: should answer 503 with a retry, not 404 "may have been deleted" (server.js unsubscribe route, `.catch(() => null)`) | in-process fault injection | unverified suspicion (9 Dec) |
 
 ## 2. Findings
 

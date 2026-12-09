@@ -419,7 +419,9 @@ h1, h2, h3, .display, .eyebrow, .h-4 { text-wrap: balance; }
 p, li, dd, .lede, figcaption { text-wrap: pretty; }
 /* A section that sits straight under a coloured band needs its own top
    space; the band's padding is inside the colour. */
-.section.inverse + .section[style*="padding-top:0"] { padding-top: var(--s-9) !important; }
+.section.inverse + .section[style*="padding-top:0"],
+/* (and past a section that is hidden until filled in, e.g. the reviews) */
+.section.inverse + .section[hidden] + .section[style*="padding-top:0"] { padding-top: var(--s-9) !important; }
 .section-tight { padding: var(--s-8) 0; }
 .section-head { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-6); align-items: end; margin-bottom: var(--s-7); }
 .section-head .lede { justify-self: end; }
@@ -624,7 +626,7 @@ p, li, dd, .lede, figcaption { text-wrap: pretty; }
 .auth-pkg-price b { font-size: 1.25rem; }
 .auth-pkg-change { margin: var(--s-2) 0 0; text-align: right; }
 .auth-pkg-change + .btn-google { margin-top: var(--s-5); }
-.email-hint { font-size: var(--fs-sm); }
+.email-hint { font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .email-hint .link-btn { color: var(--text); font-weight: 600; }
 .auth-or { display: flex; align-items: center; gap: var(--s-3); margin-top: var(--s-5); color: var(--text-muted); font-size: var(--fs-sm); }
 .auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }

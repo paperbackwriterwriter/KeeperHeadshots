@@ -3,6 +3,7 @@ import { $, $$, html, raw, icon, logoMark, wordmark, api, state, toast, busy, ex
 import { mountTurnstile } from "../turnstile.js";
 import { PACKAGES, usd } from "../shared/catalog.js";
 import { emailSuggestion } from "../shared/email-typo.js";
+import { wasPrice } from "./price.js";
 
 const DEMO = { email: "demo@keeperheadshots.com", password: "studio-demo" };
 
@@ -46,7 +47,7 @@ export function renderAuth({ root, navigate }, mode) {
         <h1 class="display h-2">${isUp ? "Create your account" : "Sign in to your studio"}</h1>
         <p class="muted">${isUp ? (dest.startsWith("/join") ? "Your shoots, photo checks and proofs are saved here." : `Then ${dest.startsWith("/app/buy/") ? "check out" : "choose a package"} and upload a few selfies. Your first package is covered by our money-back guarantee.`) : "Pick up where you left off — your proofs are waiting."}</p>
         ${chosen
-          ? html`<div class="auth-pkg" id="chosenPackage"><div><b>${chosen.name} package</b><div class="muted">${chosen.shoots} shoots · ${chosen.features[1].toLowerCase()}</div></div><div class="auth-pkg-price"><b>${usd(chosen.price)}</b><span class="muted">one-time</span></div></div>
+          ? html`<div class="auth-pkg" id="chosenPackage"><div><b>${chosen.name} package</b><div class="muted">${chosen.shoots} shoots · ${chosen.features[1].toLowerCase()}</div></div><div class="auth-pkg-price"><b>${wasPrice(chosen)} ${usd(chosen.price)}</b><span class="muted">one-time</span></div></div>
         <p class="small auth-pkg-change"><a class="link" href="/#pricing" data-link>Change package</a></p>`
           : ""}
         ${showGoogle
@@ -130,22 +131,38 @@ export function renderAuth({ root, navigate }, mode) {
   };
 
   // "Did you mean …@gmail.com?" under the email field: shown when the field
-  // loses focus, and the first time the form is sent with that address (a
-  // second send keeps the address as typed).
+  // loses focus, and on sign-up the first time the form is sent with that
+  // address (a second send keeps the address as typed). Sign-in only shows
+  // it: the address on file may be the one with the typo. Never for the
+  // address a team invitation filled in.
   const emailInput = $("#email");
   const emailHint = $("#emailHint");
   let stoppedFor = "";
   let shown = "";
+  const suggestionFor = (value) => (prefill && value.trim().toLowerCase() === prefill.toLowerCase() ? "" : emailSuggestion(value));
   const showSuggestion = () => {
-    const fix = emailSuggestion(emailInput.value);
+    const fix = suggestionFor(emailInput.value);
     // (Left as it is when unchanged: the field loses focus as the suggestion
     // is tapped, and redrawing it then would swallow the tap.)
     if (fix !== shown) emailHint.innerHTML = fix ? html`Did you mean <button type="button" class="link-btn" id="useSuggestion">${fix}</button>?`.v : "";
     shown = fix;
     emailHint.hidden = !fix;
+    // The field is described by the hint while it shows (unless an error
+    // message describes it).
+    if (fix && !emailInput.getAttribute("aria-invalid")) emailInput.setAttribute("aria-describedby", "emailHint");
+    else if (emailInput.getAttribute("aria-describedby") === "emailHint") emailInput.removeAttribute("aria-describedby");
     return fix;
   };
   emailInput.addEventListener("blur", showSuggestion);
+  // Typing makes a shown suggestion out of date: hide it until the field is
+  // left again.
+  emailInput.addEventListener("input", () => {
+    if (!shown) return;
+    shown = "";
+    emailHint.replaceChildren();
+    emailHint.hidden = true;
+    if (emailInput.getAttribute("aria-describedby") === "emailHint") emailInput.removeAttribute("aria-describedby");
+  });
   emailHint.addEventListener("click", (e) => {
     const fix = e.target.closest("#useSuggestion")?.textContent;
     if (!fix) return;
@@ -166,8 +183,10 @@ export function renderAuth({ root, navigate }, mode) {
       $(`#${Object.keys(fields)[0]}`).focus();
       return;
     }
-    if (emailSuggestion(data.email) && stoppedFor !== data.email.trim()) {
+    if (isUp && suggestionFor(data.email || "") && stoppedFor !== data.email.trim()) {
       stoppedFor = data.email.trim();
+      // Redrawn even if already showing, so the status message is announced.
+      shown = "";
       showSuggestion();
       emailInput.focus();
       return;

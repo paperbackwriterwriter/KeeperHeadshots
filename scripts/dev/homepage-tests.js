@@ -398,6 +398,50 @@ try {
     pass("the Chrome checkout link lands on sign-in; an ordinary buy link on sign-up");
     await context.close();
   }
+  {
+    // The reviews section sits just above pricing (9 Dec). With none
+    // approved it stays hidden, and pricing keeps its space below the dark
+    // section above it.
+    for (const width of [390, 1280]) {
+      const context = await contextFor({ width, adVisitor: false });
+      const page = await context.newPage();
+      await page.goto(BASE + "/");
+      await page.waitForFunction(() => document.getElementById("reviews")?.hidden === true);
+      const gap = await page.evaluate(() => {
+        const dark = document.querySelector(".section.inverse").getBoundingClientRect().bottom;
+        const eyebrow = document.querySelector("#pricing .eyebrow").getBoundingClientRect().top;
+        return { pad: parseFloat(getComputedStyle(document.getElementById("pricing")).paddingTop), space: eyebrow - dark };
+      });
+      assert.ok(gap.pad >= 64 && gap.space >= 64, `${width}: ${JSON.stringify(gap)}`);
+      await context.close();
+    }
+    pass("with no approved review, pricing keeps its space below the dark section");
+    // A link to /#pricing from another page lands on pricing, though the
+    // reviews above it appear after the scroll.
+    const reviews = { count: 3, average: 5, reviews: [1, 2, 3].map((n) => ({ name: `Reviewer ${n}`, rating: 5, text: "Natural looking headshots with great backdrops and outfits. ".repeat(6), date: "2026-11-13" })) };
+    for (const width of [390, 1280]) {
+      const context = await contextFor({ width, adVisitor: false });
+      await context.route("**/api/reviews", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        await route.fulfill({ contentType: "application/json", body: JSON.stringify(reviews) });
+      });
+      const page = await context.newPage();
+      await page.goto(BASE + "/team-headshots");
+      await page.locator("main h1").waitFor();
+      // An in-app link, the way the nav's Pricing link goes.
+      await page.evaluate(() => {
+        const a = Object.assign(document.createElement("a"), { href: "/#pricing", textContent: "Pricing" });
+        document.querySelector("main").prepend(a);
+        a.click();
+      });
+      await page.waitForFunction(() => !document.getElementById("reviews")?.hidden);
+      await page.waitForTimeout(800);
+      const top = await page.evaluate(() => document.getElementById("pricing").getBoundingClientRect().top);
+      assert.ok(top >= 0 && top < 200, `${width}: pricing at ${top}px`);
+      await context.close();
+    }
+    pass("a link to /#pricing lands on pricing after the reviews above it appear");
+  }
   console.log(`${passed} homepage cases passed`);
 } finally {
   await browser?.close();
