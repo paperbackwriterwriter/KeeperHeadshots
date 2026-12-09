@@ -46,8 +46,8 @@ Method:
 | 32 | Selfie-tips dialog (2+ frames held for likeness) | sweep + keyboard | Escape closes it; focus to body (H8-06) |
 | 33 | Reshoot banner | sweep | OK |
 | 34 | Results: hero, scoreboard, bars, best-for | sweep | OK |
-| 35 | Results: viewer open, Escape, arrows, pick in viewer | keyboard + states | Escape OK, focus returns; eyebrow contrast H8-03; arrow-key/Retakes filter issues are known |
-| 36 | Results: filters | keyboard | OK (known: viewer ignores the Retakes filter) |
+| 35 | Results: viewer open, Escape, arrows, pick in viewer | keyboard + states | Escape OK, focus returns; eyebrow contrast H8-03; arrow-key/Weaker (formerly Retakes) filter issues are known |
+| 36 | Results: filters | keyboard | OK (known: viewer ignores the Weaker filter, called Retakes before 9 Dec) |
 | 37 | Results: make my pick (grid/viewer), use retoucher's pick | keyboard | OK |
 | 38 | Results: download format picker portrait/square/both | keyboard + slow route | Race H8-08; other-tab change is known |
 | 39 | Results: Download best / All N / profile kit / viewer portrait+square links | read code + sweep | OK (guarded HEAD; known items not repeated) |
@@ -107,7 +107,7 @@ Method:
 | 93 | Every signed-in screen at 402x874, 626x890, 890x626, 844x390 with axe | sweep | The step bar overflowed at 561-660px (axe serious); fixed 10 Nov |
 | 94 | Interactive states at 150%/200% text (looks picker Develop bar, viewer, settings forms), not only on load | browser | Develop bar pushed Develop off a phone screen (medium); fixed 10 Nov |
 | 95 | Confirm-code form (account page and dashboard): wrong/short code, rate limit, success (panel removed, toast, focus) | browser | Focus fell to the page on success; fixed 10 Nov (moves to the heading) |
-| 96 | Checkout-return toasts ("Payment received", owner "Order complete", cancelled, bogus) at 320: on screen, clear of the Develop bar, keyboard-dismissable | browser | OK (10 Nov) |
+| 96 | Checkout-return messages at 320: on the dashboard "Payment received" / owner "Order complete" are a banner on the page that takes focus (9 Dec); cancelled, bogus and the shoot and team pages' returns are toasts, clear of the Develop bar, keyboard-dismissable | browser | OK (10 Nov; banner 9 Dec, paid-screens-tests) |
 
 ### Added at the nightly re-check of 18 Nov 2026
 
@@ -226,7 +226,7 @@ Re-checked 7 Dec against 6449b17: 445 loads (47 states at 320/390/1280, light an
 - Fix: show the app shell or a spinner before `/api/me` resolves.
 - Reproduced: yes.
 
-Known items met (not re-reported): mobile menu focus on open; Retakes filter in the viewer; format change in another tab; take-down focus; admin download saves two files.
+Known items met (not re-reported): mobile menu focus on open; Weaker (formerly Retakes) filter in the viewer; format change in another tab; take-down focus; admin download saves two files.
 
 Note: the working tree has uncommitted changes in lib/*.js, public/js/app.js and public/js/views/account.js that I did not make. My line numbers are from the working tree as it was during the audit.
 

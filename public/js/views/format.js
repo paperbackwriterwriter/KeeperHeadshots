@@ -1,5 +1,6 @@
 import { html, api, state, toast, media, squareMedia } from "../core.js";
 import { PHOTO_FORMATS, photoFormat } from "../shared/catalog.js";
+import { makeZip } from "../shared/zip.js";
 
 // Download format: portrait 3:4, square 1:1, or both. Saved on the account so
 // it follows the person to every shoot and device.
@@ -137,5 +138,50 @@ export function guardDownloadLinks(root) {
       a.click();
       delete a.dataset.checked;
     });
+  });
+}
+
+// "All": one ZIP file (portraits and squares in their own folders) instead of
+// a burst of separate downloads that browsers block or ask about (owner,
+// 9 Dec). items: [{ href, path }]. iPhone and iPad keep the share sheet,
+// whose "Save Images" puts the photos straight into Photos. If the ZIP can't
+// be made (a photo fails to load), the separate downloads are used instead.
+export async function downloadZip(items, zipName) {
+  if (!items.length || !(await canDownload(items[0].href))) return false;
+  if (appleTouch() && navigator.share) return downloadAll(items.map((i) => i.href));
+  let blob;
+  try {
+    const files = [];
+    // One at a time, as for the share sheet: less memory at once on a phone.
+    for (const it of items) {
+      const res = await fetch(it.href, { credentials: "same-origin" });
+      // (A session that ended meanwhile answers with the sign-in page, which
+      // mustn't go in the ZIP as a photo.)
+      if (!res.ok || !/^image\//.test(res.headers.get("content-type") || "")) throw new Error("download failed");
+      files.push({ name: it.path, data: new Uint8Array(await res.arrayBuffer()) });
+    }
+    blob = new Blob([makeZip(files)], { type: "application/zip" });
+  } catch {
+    return downloadAll(items.map((i) => i.href));
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = zipName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return true;
+}
+
+// What "All" puts in the ZIP for a set of frames: numbered by place in the
+// list (best first), in folders when both shapes are chosen.
+export function zipItems(frames, id = currentFormat()) {
+  return frames.flatMap((t, i) => {
+    const n = String(i + 1).padStart(2, "0");
+    const portrait = { href: media(t.file, true), path: id === "both" ? `portraits/headshot-${n}.jpg` : `headshot-${n}.jpg` };
+    const square = { href: squareMedia(t.file), path: id === "both" ? `squares/headshot-${n}-square.jpg` : `headshot-${n}-square.jpg` };
+    return id === "portrait" ? [portrait] : id === "square" ? [square] : [portrait, square];
   });
 }

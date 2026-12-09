@@ -163,7 +163,9 @@ export function toast(message, kind = "info", ms = 4200) {
     clearTimeout(timer);
     if (!hovered && !el.contains(document.activeElement)) timer = setTimeout(close, 3000);
   };
-  el.addEventListener("mouseenter", () => ((hovered = true), pause()));
+  // (Paused by a pointer that moves over it, not one that was already resting
+  // where it appeared: that kept it up across whole pages; 9 Dec.)
+  el.addEventListener("mousemove", () => hovered || ((hovered = true), pause()));
   el.addEventListener("mouseleave", () => ((hovered = false), resume()));
   el.addEventListener("focusin", (e) => {
     if (!el.contains(e.relatedTarget)) returnTo = e.relatedTarget;
@@ -171,6 +173,18 @@ export function toast(message, kind = "info", ms = 4200) {
   });
   el.addEventListener("focusout", (e) => !el.contains(e.relatedTarget) && setTimeout(resume));
 }
+
+// A control focused by keyboard is never left under a pinned bottom bar (the
+// Develop, photo check and upload bars; 9 Dec): it's scrolled just clear.
+// (scroll-padding doesn't apply to focus inside the viewport in Chromium.)
+document.addEventListener("focusin", (e) => {
+  const bar = document.querySelector(".develop-bar");
+  const el = e.target;
+  if (!bar || !(el instanceof Element) || bar.contains(el) || el.closest("dialog")) return;
+  const top = bar.getBoundingClientRect().top;
+  const r = el.getBoundingClientRect();
+  if (r.bottom > top && r.top < innerHeight) window.scrollBy({ top: r.bottom - top + 16, behavior: "instant" });
+});
 
 export const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 

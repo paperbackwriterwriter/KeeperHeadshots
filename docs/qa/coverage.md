@@ -175,7 +175,7 @@ Waiting on the owner:
 Low, left for later:
 - AI outage uses up a shoot's free retries; a zero-headshot shoot then needs a
   manual refund.
-- Results page: the viewer ignores the Retakes filter; arrow keys stop after
+- Results page: the viewer ignores the Weaker filter (called Retakes before 9 Dec); arrow keys stop after
   tabbing to a download link; a download format changed in another tab isn't
   picked up; quick format switching on a slow network can disagree (H8-08);
   focus lost after opening the mobile menu, removing a photo, taking down a

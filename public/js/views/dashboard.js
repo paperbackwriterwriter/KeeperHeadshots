@@ -119,7 +119,17 @@ async function handleCheckoutReturn(navigate, root) {
     toast("Checkout cancelled. You haven't been charged.", "info");
     return false;
   }
-  return (await confirmOnReturn(root, q.get("session_id"))) !== null;
+  // Said on the page, where it stays, rather than in a toast that covers the
+  // page and goes after a few seconds (9 Dec).
+  const res = await confirmOnReturn(root, q.get("session_id"), undefined, { quiet: true });
+  if (res?.note) paidNote = res.note;
+  return res !== null;
+}
+let paidNote = null;
+function paidBanner() {
+  const n = paidNote;
+  paidNote = null;
+  return n ? html`<div class="banner banner-success" role="status" tabindex="-1" data-paid-banner>${icon("check")}<div><b>${n.head}.</b>${n.what}</div></div>` : "";
 }
 
 // Back from Stripe Checkout (the dashboard, a shoot's page, the team page):
@@ -128,11 +138,11 @@ async function handleCheckoutReturn(navigate, root) {
 // Try again (owner, 23 Nov). It doesn't say the payment went through: Stripe
 // may be down, or the payment still processing (owner, 27 Nov). stillHere():
 // false once the person has left the page. Returns the result, or null.
-export async function confirmOnReturn(root, sessionId, stillHere = () => true) {
+export async function confirmOnReturn(root, sessionId, stillHere = () => true, { quiet = false } = {}) {
   for (;;) {
     // Something on screen while the payment is confirmed (a second or two).
     root.innerHTML = html`<main id="main" class="container app-main"><div class="empty" aria-busy="true"><div style="display:flex;justify-content:center">${spinner()}</div><h1 class="display h-2">Confirming your payment…</h1></div></main>`.v;
-    const res = await confirmPurchase(sessionId, { retry: true });
+    const res = await confirmPurchase(sessionId, { retry: true, quiet });
     if (res !== RETRY) return res;
     if (!stillHere()) return null;
     root.innerHTML = html`<main id="main" class="container app-main"><div class="empty" role="alert"><h1 class="display h-2" tabindex="-1">We couldn't confirm your payment yet.</h1><p class="lede">It may still be processing, or our server was briefly busy. You won't be charged twice. Try again in a moment.</p><div style="display:flex;justify-content:center"><button class="btn btn-flash" type="button" id="confirmRetry">Try again</button></div></div></main>`.v;
@@ -150,7 +160,9 @@ const RETRY = Symbol("retry");
 // Confirms a checkout Stripe sent the customer back from (the dashboard, or
 // a shoot's page for a preview offer): updates the account, sends the Pixel
 // Purchase and says what was bought. Returns the result, or null on failure.
-export async function confirmPurchase(sessionId, { retry = false } = {}) {
+// quiet: the success message is returned (res.note) for the page to show,
+// not toasted.
+export async function confirmPurchase(sessionId, { retry = false, quiet = false } = {}) {
   try {
     const res = await api("/api/billing/confirm", { method: "POST", body: { sessionId } });
     state.user = res.user;
@@ -170,7 +182,9 @@ export async function confirmPurchase(sessionId, { retry = false } = {}) {
       if (res.eventId) pixel("Purchase", { value: res.value, currency: "USD" }, res.eventId);
       const pkg = PACKAGES.find((p) => p.id === res.packageId);
       const what = pkg ? packageAddedNote(pkg, typeof res.added === "number" ? res.added : undefined) : res.packageId === "keep-plus" ? "every headshot is yours to keep. Now pick your 2 extra looks." : "your pick is yours to keep, in full resolution.";
-      toast(`${res.charged || res.eventId ? "Payment received" : "Order complete"}: ${what}`, "success", 7000);
+      const head = res.charged || res.eventId ? "Payment received" : "Order complete";
+      if (quiet) res.note = { head, what: what.charAt(0).toUpperCase() + what.slice(1) };
+      else toast(`${head}: ${what}`, "success", 7000);
     } else toast("Your payment is still processing. Your order will appear as soon as it clears.", "info", 7000);
     return res;
   } catch (err) {
@@ -201,6 +215,7 @@ export async function renderDashboard({ root, navigate }) {
       <div><p class="eyebrow">Your studio</p><h1 class="display h-1" style="margin-top:8px">${greeting()}, <span data-first-name>${first}</span>.</h1></div>
       <a class="btn btn-flash btn-lg" href="/app/new" data-link>${icon("plus")} New shoot</a>
     </div>
+    ${paidBanner()}
     ${aiBanner()}
     ${emailTypoBanner()}
     ${planBanner()}
@@ -209,6 +224,9 @@ export async function renderDashboard({ root, navigate }) {
     </div>
   </main>`.v;
 
+  // Back from paying: the banner is where keyboard and screen-reader users
+  // start, so it's read out (the toast it replaces was announced).
+  root.querySelector("[data-paid-banner]")?.focus({ preventScroll: true });
   const grid = root.querySelector(".shoots");
   let data;
   try {
@@ -228,6 +246,8 @@ export async function renderDashboard({ root, navigate }) {
 
   if (noShoots) {
     grid.outerHTML = emptyDashboard().v;
+    // The empty state has its own button for the next step: one is enough.
+    root.querySelector(".page-head > .btn")?.setAttribute("hidden", "");
     return;
   }
 
@@ -236,7 +256,7 @@ export async function renderDashboard({ root, navigate }) {
     const [cls, label] = s.status === "checked" && s.checkScore != null && s.checkScore < MIN_CHECK_SCORE ? ["badge badge-danger", "Retake needed"] : STATUS[s.status] || STATUS.draft;
     return html`<a class="shoot-card view-enter" href="/app/shoot/${s.id}" data-link style="animation-delay:${Math.min(i, 8) * 70}ms">
       <div class="shoot-cover">
-        ${s.cover ? html`<img src="${media(s.cover)}" alt="" loading="lazy" />` : ""}
+        ${s.cover ? html`<img class="cover-fill" src="${media(s.cover)}" alt="" loading="lazy" aria-hidden="true" /><img src="${media(s.cover)}" alt="" loading="lazy" />` : ""}
         <div class="badge-row"><span class="${cls}">${label}</span>${s.sample ? html`<span class="badge badge-ink">Sample</span>` : ""}</div>
       </div>
       <div class="shoot-body">
@@ -252,8 +272,16 @@ export async function renderDashboard({ root, navigate }) {
       </div>
     </a>`;
   })}`;
-  grid.innerHTML = html`${cards(data.shoots)}
-  <a class="new-card" href="/app/new" data-link><div><span class="plus">${icon("plus")}</span><p class="h-4" style="margin-top:12px;color:var(--text)">New shoot</p><p class="small">New looks, new photos</p></div></a>`.v;
+  // "New shoot" is the button at the top (9 Dec). On a desktop the dashed
+  // card comes back only to fill a gap the cards leave in their last row;
+  // with fewer than three shoots the cards share the row.
+  const fill = (n) => {
+    grid.querySelector(".new-card")?.remove();
+    grid.classList.toggle("shoots-few", n < 3);
+    if (n === 1 || (n >= 3 && n % 3 !== 0)) grid.insertAdjacentHTML("beforeend", html`<a class="new-card" href="/app/new" data-link><div><span class="plus">${icon("plus")}</span><p class="h-4" style="margin-top:12px;color:var(--text)">New shoot</p><p class="small">New looks, new photos</p></div></a>`.v);
+  };
+  grid.innerHTML = html`${cards(data.shoots)}`.v;
+  fill(data.shoots.length);
   const more = document.createElement("div");
   more.style.cssText = "margin-top:24px;display:flex;justify-content:center";
   more.innerHTML = html`<button class="btn btn-ink" type="button">Show more shoots ${icon("arrow-down")}</button>`.v;
@@ -266,7 +294,9 @@ export async function renderDashboard({ root, navigate }) {
     try {
       const page = await api(`/api/shoots?${new URLSearchParams({ cursor })}`);
       if (!grid.isConnected) return;
-      grid.querySelector(".new-card").insertAdjacentHTML("beforebegin", cards(page.shoots).v);
+      grid.querySelector(".new-card")?.remove();
+      grid.insertAdjacentHTML("beforeend", cards(page.shoots).v);
+      fill(grid.querySelectorAll(".shoot-card").length);
       cursor = page.nextCursor;
       more.hidden = !cursor;
     } catch (err) { if (grid.isConnected) toast(err.message, "error"); }

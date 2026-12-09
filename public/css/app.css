@@ -673,6 +673,8 @@ p, li, dd, .lede, figcaption { text-wrap: pretty; }
 .banner-warn { background: var(--warning-soft); border-color: #ecd3a6; color: #6b3d00; }
 .banner-danger { background: var(--danger-soft); border-color: #f0bbb4; color: #7d1a11; }
 .banner-info { background: var(--surface); border-color: var(--border); color: var(--text); }
+.banner-success { background: var(--success-soft); border-color: #b7dcc4; color: #0f3d24; }
+.banner-success svg { color: var(--success); }
 .banner { flex-wrap: wrap; overflow-wrap: anywhere; }
 .banner > div { flex: 1 1 13rem; min-width: 0; }
 .banner .btn { margin-left: auto; white-space: nowrap; flex: none; }
@@ -686,12 +688,21 @@ p, li, dd, .lede, figcaption { text-wrap: pretty; }
 .shoot-card:first-child { grid-column: span 8; grid-row: span 2; }
 .shoot-cover { position: relative; aspect-ratio: 16 / 10; background: var(--ink-900); overflow: hidden; }
 .shoot-card:first-child .shoot-cover { aspect-ratio: auto; flex: 1; min-height: 320px; }
-.shoot-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; transition: transform var(--dur-5) var(--ease-out); }
-.shoot-card:hover .shoot-cover img { transform: scale(1.03); }
+/* The whole portrait, over a blurred copy of itself filling the card (9 Dec:
+   a wide crop showed mostly forehead and hair). */
+.shoot-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: transform var(--dur-5) var(--ease-out); }
+.shoot-cover img.cover-fill { object-fit: cover; filter: blur(18px) saturate(1.1); transform: scale(1.15); opacity: 0.85; }
+.shoot-card:hover .shoot-cover img:not(.cover-fill) { transform: scale(1.03); }
 .shoot-cover .badge-row { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 8px; }
 .shoot-body { padding: var(--s-4) var(--s-5) var(--s-5); display: flex; justify-content: space-between; align-items: flex-end; gap: var(--s-3); }
-.shoot-body h2 { font-size: var(--fs-md); font-weight: 700; letter-spacing: -0.01em; }
-.shoot-card:first-child .shoot-body h2 { font-family: var(--font-display); font-weight: 400; font-size: var(--fs-xl); }
+.shoot-body h2 { font-family: var(--font-display); font-weight: 400; font-size: var(--fs-lg); letter-spacing: -0.01em; }
+.shoot-card:first-child .shoot-body h2 { font-size: var(--fs-xl); }
+@media (max-width: 900px) { .shoots .new-card { display: none; } }
+@media (min-width: 901px) {
+  .shoots-few .shoot-card, .shoots-few .new-card { grid-column: span 6; }
+  .shoots-few .shoot-card:first-child { grid-row: auto; }
+  .shoots-few .shoot-card:first-child .shoot-cover { aspect-ratio: 16 / 10; flex: none; min-height: 0; }
+}
 .new-card { grid-column: span 4; display: grid; place-items: center; text-align: center; gap: var(--s-3); padding: var(--s-6); border: 1.5px dashed var(--border-strong); border-radius: var(--r-lg); text-decoration: none; color: var(--text-muted); min-height: 220px; transition: border-color var(--dur-2), background-color var(--dur-2), color var(--dur-2); }
 .new-card:hover { border-color: var(--ink); color: var(--text); background: var(--surface); }
 .new-card .plus { width: 52px; height: 52px; border-radius: 50%; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; margin: 0 auto; transition: transform var(--dur-3) var(--ease-spring); }
@@ -730,15 +741,17 @@ p, li, dd, .lede, figcaption { text-wrap: pretty; }
 .stepper li.current { color: var(--accent-text); }
 .stepper li.current::before { background: var(--flash-500); }
 .stepper li.current b { color: var(--text); }
-/* Phones (and unfolded phones up to 660px): all five steps fit without
-   scrolling. Only the current step shows its name; the others keep theirs for
-   screen readers. */
+.stepper-cap { display: none; }
+/* Phones (and unfolded phones up to 660px): "Step 2 of 5 · Photo check" above
+   a plain five-part bar; the steps' numbers and names stay for screen readers
+   (9 Dec: the bare numbers were unclear). */
 @media (max-width: 660px) {
-  .stepper { overflow: visible; }
-  .stepper li { flex: 1 1 0; min-width: 0; }
-  .stepper li.current { flex-grow: 2.6; }
-  .stepper li:not(.current) b { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .stepper li.current b { white-space: nowrap; }
+  .stepper-cap { display: block; margin: 0 0 var(--s-2); font-family: var(--font-mono); font-size: var(--fs-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-text); }
+  .stepper-cap b { font-family: var(--font-body); font-size: var(--fs-sm); letter-spacing: 0; text-transform: none; color: var(--text); }
+  .stepper { overflow: visible; border-top: 0; gap: 4px; margin-bottom: var(--s-6); }
+  .stepper li { flex: 1 1 0; min-width: 0; padding: 0; height: 3px; border-radius: 2px; background: var(--border); }
+  .stepper li::before { top: 0; height: 3px; border-radius: 2px; }
+  .stepper li .step-n, .stepper li b { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
 .studio-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: var(--s-7); align-items: start; }
@@ -755,6 +768,15 @@ p, li, dd, .lede, figcaption { text-wrap: pretty; }
 .dz-icon svg { width: 28px; height: 28px; }
 .dz-compact { min-height: 0; padding: var(--s-4); grid-template-columns: auto 1fr; text-align: left; place-items: center start; }
 .dz-compact .dz-icon { width: 44px; height: 44px; border-radius: 14px; }
+.dz-full, .dz-full input { cursor: default; }
+.dz-full { border-style: solid; }
+.dz-full:hover, .dz-full.drag { background: inherit; }
+/* A one-line version of the photo tips, above the drop area on phones (the
+   full list sits below it there). */
+.quick-tips { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 var(--s-4); font-size: var(--fs-sm); color: var(--text-muted); }
+.quick-tips svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--accent-text); }
+.upload-go { justify-content: space-between; }
+@media (min-width: 901px) { .show-s { display: none; } }
 
 .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: var(--s-3); margin-top: var(--s-5); }
 .thumb { position: relative; aspect-ratio: 4 / 5; border-radius: var(--r-sm); overflow: hidden; background: var(--surface-sunken); animation: popIn var(--dur-3) var(--ease-spring) both; }
@@ -916,12 +938,20 @@ p, li, dd, .lede, figcaption { text-wrap: pretty; }
 .develop-tally strong { font-family: var(--font-display); font-size: 2rem; line-height: 1; }
 .develop-tally span { font-size: var(--fs-sm); color: var(--text-muted); }
 .looks-page { padding-bottom: var(--s-4); }
+/* Photo check: the next step pinned at the bottom; Re-check and Delete in a
+   quiet row above it (9 Dec). */
+.check-go { justify-content: flex-end; }
+.check-go .retake-go { margin-left: auto; }
+.check-tools { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-4); }
+/* A focused control is never left under a pinned bar (9 Dec). */
+html:has(.develop-bar) { scroll-padding-bottom: 120px; }
 /* Keep toasts clear of the pinned Develop bar. */
 body:has(.develop-bar) .toasts { bottom: calc(96px + env(safe-area-inset-bottom)); }
 @media (max-width: 900px) { .look-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
   .hide-s { display: none; }
   .develop-bar .btn-lg { min-height: 50px; padding: 0 20px; }
+  .check-go > .btn, .check-go .retake-go, .check-go .retake-go .btn { flex: 1 1 auto; width: 100%; }
   .look-editor { padding: var(--s-4); }
   .look-card img { aspect-ratio: 4 / 3; }
   .look-card.empty { min-height: 150px; }
@@ -1115,6 +1145,11 @@ body:has(.develop-bar) .toasts { bottom: calc(96px + env(safe-area-inset-bottom)
 .proof-actions { display: flex; align-items: center; min-height: 40px; padding: 0 0 8px; margin-top: -4px; }
 .pick-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--surface); font-size: var(--fs-xs); font-weight: 700; color: var(--text-muted); cursor: pointer; transition: border-color var(--dur-2), color var(--dur-2), background-color var(--dur-2); }
 .pick-btn:hover { border-color: var(--flash-500); color: var(--accent-text); background: var(--accent-soft); }
+/* Download from the contact sheet, in the chosen shape (9 Dec). */
+.proof-dl { margin-left: auto; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); transition: border-color var(--dur-2), color var(--dur-2), background-color var(--dur-2); }
+.proof-dl:hover { border-color: var(--flash-500); color: var(--accent-text); background: var(--accent-soft); }
+.proof-dl svg { width: 16px; height: 16px; }
+@media (pointer: coarse), (max-width: 640px) { .proof-dl { width: 44px; height: 44px; } }
 .pick-btn svg, .pick-label svg { width: 14px; height: 14px; }
 @media (pointer: coarse), (max-width: 640px) { .pick-btn { min-height: 44px; padding: 0 16px; } }
 .pick-label { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 700; color: var(--accent-text); padding: 0 4px; }
@@ -1170,6 +1205,16 @@ dialog.lightbox[open] { animation: zoomIn var(--dur-3) var(--ease-out); }
 .lb-side .bar-row b { color: var(--paper-100); }
 .lb-close { position: absolute; top: -8px; right: -8px; z-index: 2; }
 .lb-nav { display: flex; gap: var(--s-2); margin-top: auto; }
+/* Phones: Prev, the download and Next pinned at the bottom of the viewer,
+   and a shorter photo so its details start on the first screen (9 Dec). */
+.lb-quick { display: none; }
+@media (max-width: 900px) { .lb-quick { position: sticky; bottom: 0; z-index: 2; display: flex; gap: var(--s-2); align-items: center; padding: var(--s-3) var(--s-4) calc(var(--s-3) + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--night) 94%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid rgba(245, 241, 234, 0.12); }
+}
+.lb-quick > .btn:not(.btn-icon) { flex: 1 1 auto; }
+@media (max-width: 900px) {
+  .lb-nav { display: none; }
+  .lb-img img { max-height: 62dvh; }
+}
 
 /* Toasts */
 .toasts { position: fixed; z-index: 150; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: grid; gap: 8px; width: min(440px, calc(100vw - 32px)); pointer-events: none; }
@@ -1663,6 +1708,7 @@ select.input { appearance: none; padding-right: 44px; cursor: pointer; backgroun
   /* Warning and error text needs a light tint on the dark soft backgrounds. */
   .banner-warn { border-color: #5a4424; color: #f0c98a; }
   .banner-danger { border-color: #5e2b26; color: #f5b1a8; }
+  .banner-success { border-color: #2c5a3c; color: #a8e0bd; }
   .delete-form { border-color: #5e2b26; }
   .delete-form .check { color: #f5b1a8; }
   .issue { color: #f0c98a; }
@@ -1925,3 +1971,14 @@ dialog.search-dialog::backdrop { background: rgba(8, 12, 20, 0.55); }
 .review-card { margin: 0; display: grid; gap: 10px; align-content: start; min-width: 0; padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); overflow-wrap: anywhere; }
 .review-card blockquote { margin: 0; font-family: var(--font-display); font-size: var(--fs-lg); line-height: 1.35; text-wrap: pretty; }
 .review-card figcaption span { color: var(--text-muted); font-size: var(--fs-sm); }
+
+/* Results: what a download gives, and the downloads block under the
+   headline (9 Dec). */
+.dl-what { font-weight: 500; opacity: 0.8; font-size: 0.85em; }
+.dl-more { margin: var(--s-3) 0 0; }
+.results-dl { margin: var(--s-5) 0 var(--s-6); }
+@media (max-width: 640px) {
+  /* Phones: the downloads come straight under the photo, before the verdict. */
+  .proof-hero > div:last-child { display: flex; flex-direction: column; }
+  .proof-hero .results-dl { order: -1; margin: 0 0 var(--s-5); }
+}

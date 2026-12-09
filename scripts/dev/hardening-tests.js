@@ -1045,7 +1045,7 @@ if (process.env.DATA_DIR) {
   const appJs = fs.readFileSync(new URL("../../public/js/app.js", import.meta.url), "utf8");
   ok("the Develop bar wraps rather than push Develop off the screen", /\.develop-bar \{ flex-wrap: wrap; \}/.test(css) && /\.develop-tally \{[^}]*min-width: 0;/.test(css));
   ok("four shoot actions go two by two only while two fit", css.includes(".refs-actions:has(> :nth-child(4)) { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, calc((100% - 10px) / 2))), 1fr)); }") && css.includes(".refs-actions .score-pill { height: auto; min-height: 40px; }"));
-  ok("the step bar uses the phone layout up to 660px", /@media \(max-width: 660px\) \{\n  \.stepper \{ overflow: visible; \}/.test(css));
+  ok("the step bar uses the phone layout up to 660px (9 Dec: a \"Step N of 5\" line above a plain bar)", /@media \(max-width: 660px\) \{\n  \.stepper-cap \{ display: block;[^\n]*\n[^\n]*\n  \.stepper \{ overflow: visible;/.test(css));
   ok("focus moves to the heading when a confirmed panel is removed (Enter in the input, or the button)", appJs.includes("if (hadFocus && hadFocus !== document.body && !document.body.contains(hadFocus))") && appJs.includes("const hadFocus = form.contains(document.activeElement);") && appJs.includes("if (hadFocus && !form.isConnected &&") && !/h\.focus\(\)/.test(appJs));
 }
 

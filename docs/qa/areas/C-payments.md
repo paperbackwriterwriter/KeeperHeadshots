@@ -73,7 +73,7 @@ Method: a stack e2e script (mock Stripe/Meta, 65 checks), an in-process webhook 
 | 65 | buy.js: headline per package ($14.50/$19.50/$24.50), unknown package, offer without shoot | browser | OK |
 | 66 | buy.js embedded summary: "Was $29/$39/$49, now …", features, guarantee note, other-package links | browser (Stripe.js stubbed) | OK |
 | 67 | buy.js Stripe.js fails → embed-error → hosted redirect | browser | OK |
-| 68 | return: success toast "Payment received: 12 shoots added", cancelled toast, reopen within 2 min | browser | OK |
+| 68 | return: "Payment received. 12 shoots added" (a banner on the dashboard since 9 Dec; a toast on the shoot and team pages), cancelled toast, reopen within 2 min | browser | OK |
 | 69 | views/price.js wasPrice (only when listPrice > price; offers none) | browser + code read | OK |
 | 70 | dashboard plan banner "6 shoots available"; "Packages start at $14.50 for 3 shoots" | browser + code read | OK |
 | 71 | account "Shoots left", unused-shoot delete warning | browser + code read | OK |

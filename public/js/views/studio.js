@@ -6,7 +6,7 @@ import { BACKDROPS, OUTFITS, MAX_LOOKS as MAX_LOOKS_ALL, MAX_RESUMES, MIN_CHECK_
 import { wasPrice } from "./price.js";
 import { portraitDataURL } from "../shared/portrait.js";
 import { aiBanner, planBanner, confirmOnReturn, emailTypoBanner } from "./dashboard.js";
-import { currentFormat, formatPicker, formatHrefs, formatName, saveFormat, downloadAll, guardDownloadLinks } from "./format.js";
+import { currentFormat, formatPicker, formatHrefs, formatName, saveFormat, downloadAll, downloadZip, zipItems, guardDownloadLinks } from "./format.js";
 import { mountShare } from "./share.js";
 
 // A free shoot's headshots are watermarked previews until the account buys a
@@ -43,8 +43,10 @@ const STEPS = ["Upload", "Photo check", "Looks", "Develop", "Proofs"];
 const LIVE = ["checking", "generating", "reviewing"];
 
 function stepper(current) {
-  return html`<ol class="stepper" aria-label="Shoot progress">
-    ${STEPS.map((s, i) => html`<li class="${i < current ? "done" : i === current ? "current" : ""}" ${i === current ? raw('aria-current="step"') : ""}>${String(i + 1).padStart(2, "0")}<b>${s}</b></li>`)}
+  // (Phones show "Step 2 of 5 · Photo check" above a plain bar instead of the
+  // numbers; 9 Dec.)
+  return html`<p class="stepper-cap" aria-hidden="true">Step ${current + 1} of ${STEPS.length} · <b>${STEPS[current]}</b></p><ol class="stepper" aria-label="Shoot progress">
+    ${STEPS.map((s, i) => html`<li class="${i < current ? "done" : i === current ? "current" : ""}" ${i === current ? raw('aria-current="step"') : ""}><span class="step-n">${String(i + 1).padStart(2, "0")}</span><b>${s}</b></li>`)}
   </ol>`;
 }
 
@@ -56,7 +58,9 @@ const lookName = (b, o) => {
 // Red where a set can't start a shoot, matching its "Retake needed" badge.
 const scoreColor = (n) => (n >= 80 ? "#6fdca8" : n >= MIN_CHECK_SCORE ? "#f5b94a" : "#ff8a73");
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-const gradeLabel = (g) => ({ keeper: "Keeper", solid: "Solid", retake: "Retake" })[g] || g;
+// Grades in plain words (9 Dec: "Retake" read as "will be retaken", which is
+// a different thing: the free retries and reshoot).
+const gradeLabel = (g) => ({ keeper: "Top", solid: "Good", retake: "Weaker" })[g] || g;
 // Changes whenever a frame moves stage, so the contact sheet repaints it.
 const frameKey = (t) => [t.status, t.stage || "", t.attempt || ""].join("|");
 const meterColor = (v) => (v >= 8 ? "var(--success)" : v >= 6 ? "var(--warning)" : "var(--danger)");
@@ -540,15 +544,17 @@ export async function renderStudio(ctx, id) {
       </div>
 
       ${retake ? retakePanel(s, c) : ""}
-      ${retake ? "" : html`<div style="margin-top:24px">${addPhotosPanel(s, c.tips || [])}</div>`}
+      ${retake || c.verdict === "ready" || s.selfies.length >= MAX_SELFIES ? "" : html`<div style="margin-top:24px">${addPhotosPanel(s, c.tips || [])}</div>`}
 
-      <div class="actions-bar">
-        <div class="btn-pair" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" id="delete">${icon("trash-2")} Delete</button><button class="btn btn-ghost btn-sm" id="recheck">${icon("refresh-cw")} Re-check photos</button></div>
+      <p class="disclaimer" style="margin-top:24px">${icon("info")} Scores are AI estimates of how well each photo will work as a reference — not a judgment of how you look.</p>
+      <div class="check-tools"><button class="btn btn-ghost btn-sm" id="recheck">${icon("refresh-cw")} Re-check photos</button><button class="btn btn-ghost btn-sm" id="delete">${icon("trash-2")} Delete shoot</button></div>
+      <!-- The next step stays in view while the scores are read (9 Dec: on a
+           phone it was about 2,300px down). -->
+      <div class="develop-bar check-go">
         ${c.verdict === "retake"
           ? html`<div class="retake-go"><label class="btn btn-flash" id="retakeBtn">${icon("camera")} Add new selfies<input type="file" id="retakeFile" accept="image/*" multiple class="sr-only" /></label><span class="small muted" id="retakeStatus" role="status" aria-live="polite"></span></div>`
-          : html`<button class="btn btn-flash btn-lg" id="toLooks">${s.team ? "Continue" : "Choose your looks"} ${icon("arrow-right")}</button>`}
-      </div>
-      <p class="disclaimer" style="margin-top:16px">${icon("info")} Scores are AI estimates of how well each photo will work as a reference — not a judgment of how you look.</p>`;
+          : html`<span class="small muted hide-s">${kept} of ${s.selfies.length} photos will be used.</span><button class="btn btn-flash btn-lg" id="toLooks">${s.team ? "Continue" : "Choose your looks"} ${icon("arrow-right")}</button>`}
+      </div>`;
   }
 
   /* ------------------------------- Looks ------------------------------- */
@@ -880,6 +886,14 @@ export async function renderStudio(ctx, id) {
   const noRetries = (s) => (s.resumes || 0) >= MAX_RESUMES;
   const NO_RETRIES_MSG = "These frames didn't develop after several tries. Contact us and we'll sort it out.";
 
+  // Leaving is fine: how long it usually takes, and that an email follows
+  // (lib/notify.js sends "Your headshots are ready" to a confirmed address).
+  const leaveNote = (s) => {
+    const u = state.user;
+    const mail = !s.sample && u && !u.demo && u.mailboxConfirmed !== false;
+    return `Usually ready within 15 minutes. You can close this page; your headshots keep developing${mail ? `, and we'll email ${u.email} when they're ready` : ""}.`;
+  };
+
   function developCopy(s) {
     const done = s.shots.filter((x) => x.status === "done").length;
     const failed = s.shots.filter((x) => x.status === "error").length;
@@ -887,8 +901,8 @@ export async function renderStudio(ctx, id) {
     if (s.status === "reviewing") return { title: "Your retoucher is grading the set", sub: `All ${plural(done, "headshot")} developed. Now scoring likeness, polish and lighting, and picking your best shot…`, pct: 96, done, total, failed };
     if (s.status === "error") return { title: "The shoot hit a snag", sub: noRetries(s) ? NO_RETRIES_MSG : s.error || "Some frames couldn't be developed.", pct: (done / total) * 100, done, total, failed };
     // Every studio slot is busy with other shoots: this one starts next.
-    if (s.queued) return { title: done ? `${done} of ${total} developed` : "Your shoot is next in line", sub: "The studio is busy with other shoots right now. Your frames start as soon as a slot frees up, usually within a minute or two. You can close this page; your shoot keeps developing.", pct: Math.max(4, ((done + failed) / total) * 92), done, total, failed };
-    return { title: done ? `${done} of ${total} developed` : "Developing your headshots", sub: "Each frame is rendered from your reference photos, then checked for likeness and polish before you see it. Anything that falls short is retaken automatically. You can close this page; your headshots keep developing.", pct: Math.max(4, ((done + failed) / total) * 92), done, total, failed };
+    if (s.queued) return { title: done ? `${done} of ${total} developed` : "Your shoot is next in line", sub: `The studio is busy with other shoots right now. Your frames start as soon as a slot frees up, usually within a minute or two. ${leaveNote(s)}`, pct: Math.max(4, ((done + failed) / total) * 92), done, total, failed };
+    return { title: done ? `${done} of ${total} developed` : "Developing your headshots", sub: `Each frame is rendered from your reference photos, then checked for likeness and polish before you see it. Anything that falls short is retaken automatically. ${leaveNote(s)}`, pct: Math.max(4, ((done + failed) / total) * 92), done, total, failed };
   }
 
   // (Also on a stopped shoot whose every frame was held back: the free
@@ -1062,8 +1076,20 @@ export async function renderStudio(ctx, id) {
           <p class="eyebrow"><span class="dot"></span>${r ? "Retoucher's verdict" : "Your proofs"}\u00a0· ${s.name}</p>
           <h1 class="display h-1">${r?.headline || `${plural(done.length, "headshot")}, developed.`}</h1>
           <p class="lede">${r?.summary || (s.reviewError ? "Every frame is below. Grading didn't finish: retry it to see the scores and the best pick." : "Every frame is below. Grading scores will appear here once the AI review completes.")}</p>
+          <!-- Downloads straight under the headline (9 Dec: on a phone they
+               were about 1,400px down, below the scores). -->
+          <div class="results-dl">
+          ${gated
+            ? keepCta(s, best, done.length)
+            : html`<div class="fmt-row">
+            <span class="fmt-label" id="fmtLabel">Download as</span>
+            ${formatPicker(currentFormat())}
+          </div>
+          <div id="dlRow"></div>
+          ${locked ? html`<div class="keep-cta">${keepAllButton(s, done.length)}</div>` : ""}`}
+          </div>
           <div class="scoreboard">
-            <div><strong class="tabular">${r ? keepers : done.length}</strong><span>${r ? "Keepers" : "Headshots"}</span></div>
+            <div><strong class="tabular">${r ? keepers : done.length}</strong><span>${r ? "Top-rated" : "Headshots"}</span></div>
             <div><strong class="tabular">${avgLikeness}<small>/10</small></strong><span>Avg. likeness</span></div>
             <div><strong class="tabular">${bestG?.overall ?? "—"}</strong><span>${isMine ? "Your pick's score" : "Best pick's score"}</span></div>
           </div>
@@ -1074,21 +1100,15 @@ export async function renderStudio(ctx, id) {
           ${isMine && aiBest
             ? html`<p class="small muted" style="margin:-8px 0 20px">The retoucher's pick was frame ${String(aiBest.n).padStart(2, "0")}. <button class="link" id="resetPick" style="background:none;border:0;padding:0;cursor:pointer;font:inherit">Use the retoucher's pick</button></p>`
             : ""}
-          ${gated
-            ? keepCta(s, best, done.length)
-            : html`<div class="fmt-row">
-            <span class="fmt-label" id="fmtLabel">Download as</span>
-            ${formatPicker(currentFormat())}
-          </div>
-          <div id="dlRow"></div>
-          ${best
+          ${gated ? "" : html`<div class="kit-wrap">
+            ${best
             ? html`<div class="kit" aria-labelledby="kitTitle">
                 <p class="kit-title" id="kitTitle">${icon("briefcase")} Profile kit <span>from ${isMine ? "your pick" : "the best pick"}</span></p>
                 <div class="kit-items">${PROFILE_KIT.map(([size, name, detail]) => html`<a class="kit-item" href="${sizeMedia(best.file, size)}" download><b>${icon("download")} ${name}</b><span>${detail}</span></a>`)}</div>
               </div>`
             : ""}
-          ${locked ? html`<div class="keep-cta">${keepAllButton(s, done.length)}</div>` : ""}
-          <p class="small muted" style="margin-top:14px;max-width:60ch">Every headshot is ready to use as it is, in either shape: a full-resolution 3:4 portrait for websites, print and business cards, or a 1:1 square for LinkedIn, Microsoft Teams and social media, framed for round profile photos with your face centered and room around it. No cropping needed.</p>`}
+            <p class="small muted" style="margin-top:14px;max-width:60ch">Every headshot is ready to use as it is, in either shape: a full-resolution 3:4 portrait for websites, print and business cards, or a 1:1 square for LinkedIn, Microsoft Teams and social media, framed for round profile photos with your face centered and room around it. No cropping needed.</p>
+          </div>`}
         </div>
       </section>
 
@@ -1096,7 +1116,7 @@ export async function renderStudio(ctx, id) {
         <div class="page-head" style="margin-bottom:8px">
           <h2 class="display h-2" id="proofsTitle">Contact sheet</h2>
           <div class="filters" role="group" aria-label="Filter headshots">
-            ${[["all", "All"], ...(r ? [["keeper", "Keepers"], ["solid", "Solid"], ["retake", "Retakes"]] : [])].map(
+            ${[["all", "All"], ...(r ? [["keeper", "Top"], ["solid", "Good"], ["retake", "Weaker"]] : [])].map(
               ([k, l]) => html`<button class="filter" data-filter="${k}" aria-pressed="${k === "all"}">${l} <span class="n">${counts[k]}</span></button>`,
             )}
           </div>
@@ -1133,14 +1153,16 @@ export async function renderStudio(ctx, id) {
       const n = done.length;
       const what = fmt === "both" ? "as portraits and squares" : fmt === "square" ? "as 1:1 squares" : "as 3:4 portraits";
       $("#dlRow").innerHTML = html`<div class="dl-buttons">
-        ${best ? html`<button class="btn btn-flash btn-lg" id="dlBest">${icon("download")} Download ${isMine ? "your pick" : "best pick"}${fmt === "both" ? "" : ` · ${fmt === "square" ? "1:1" : "3:4"}`}</button>` : ""}
-        ${locked ? "" : html`<button class="btn btn-ghost btn-lg" id="dlAll" aria-label="Download all ${plural(n, "headshot")}, ${what}">${icon("download")} All ${n}</button>
-        <a class="btn btn-ghost btn-lg" href="#upgrade">${icon("sparkles")} More options</a>`}
-      </div>`.v;
+        ${best ? html`<button class="btn btn-flash btn-lg" id="dlBest">${icon("download")} Download ${isMine ? "your pick" : "best pick"} <span class="dl-what">${fmt === "both" ? "portrait + square" : fmt === "square" ? "1:1 square" : "3:4 portrait"}</span></button>` : ""}
+        ${best && !locked ? html`<a class="btn btn-ghost btn-lg" href="${sizeMedia(best.file, "linkedin")}" download>${icon("briefcase")} LinkedIn photo</a>` : ""}
+        ${locked ? "" : html`<button class="btn btn-ghost btn-lg" id="dlAll" aria-label="Download all ${plural(n, "headshot")}, ${what}, in one ZIP file">${icon("download")} All ${n} <span class="dl-what">ZIP</span></button>`}
+      </div>
+      ${locked || s.sample ? "" : html`<p class="small dl-more"><a class="link" href="#upgrade">More looks or another shoot</a></p>`}`.v;
       $("#dlBest")?.addEventListener("click", () => downloadAll(formatHrefs(best.file, fmt)));
       $("#dlAll")?.addEventListener("click", async (e) => {
         const restore = busy(e.currentTarget, "Downloading…");
-        const saved = await downloadAll(ordered.flatMap((t) => formatHrefs(t.file, fmt)));
+        const zipName = `${String(s.name || "headshots").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "headshots"}-keeper-headshots.zip`;
+        const saved = await downloadZip(zipItems(ordered, fmt), zipName);
         restore();
         if (saved) toast(`${plural(n, "headshot")} downloaded ${what}.`, "success");
       });
@@ -1162,6 +1184,8 @@ export async function renderStudio(ctx, id) {
           $$("[data-format]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.format === currentFormat())));
         }
         drawDl();
+        // (The cards' downloads follow the format too.)
+        drawGrid();
       }),
     );
 
@@ -1179,7 +1203,9 @@ export async function renderStudio(ctx, id) {
                 ${g ? html`<p class="proof-note">${g.note}</p>` : ""}
                 <div class="proof-actions">${s.sample ? "" : t.id === best?.id
                   ? html`<span class="pick-label">${icon("crown")} ${isMine ? "Your pick" : "Best pick"}</span>`
-                  : html`<button class="pick-btn" data-pick="${t.id}">${icon("crown")} Make this my pick</button>`}</div>
+                  : html`<button class="pick-btn" data-pick="${t.id}">${icon("crown")} Make this my pick</button>`}${locked && !isKept(s, t.id)
+                  ? ""
+                  : html`<a class="proof-dl" href="${currentFormat() === "square" ? squareMedia(t.file) : media(t.file, true)}" download aria-label="Download headshot ${t.n}, ${currentFormat() === "square" ? "square (1:1)" : "portrait (3:4)"}" title="Download">${icon("download")}</a>`}</div>
               </div>
             </article>`;
           })}`.v
@@ -1233,10 +1259,23 @@ export async function renderStudio(ctx, id) {
             : html`<button class="btn btn-ghost-inverse" data-pick="${t.id}">${icon("crown")} Make this my pick</button>`}
           <div class="lb-nav"><button class="btn btn-ghost-inverse btn-sm" id="lbPrev" ${ordered.length < 2 ? raw("disabled") : ""}>${icon("arrow-left")} Prev</button><button class="btn btn-ghost-inverse btn-sm" id="lbNext" ${ordered.length < 2 ? raw("disabled") : ""}>Next ${icon("arrow-right")}</button></div>
         </div>
+        <!-- Phones: Prev, the download and Next pinned at the bottom (9 Dec:
+             they were below the photo, reached by scrolling the viewer). -->
+        <div class="lb-quick show-s">
+          <button class="btn btn-ghost-inverse btn-icon" id="lbPrevQ" aria-label="Previous headshot" ${ordered.length < 2 ? raw("disabled") : ""}>${icon("arrow-left")}</button>
+          ${locked && !isKept(s, t.id)
+            ? html`<button class="btn btn-flash" type="button" data-keep="${t.id}">${icon("download")} Download · ${usd(KEEP_ONE.price)}</button>`
+            : currentFormat() === "square"
+              ? html`<a class="btn btn-flash" href="${squareMedia(t.file)}" download>${icon("download")} Square (1:1)</a>`
+              : html`<a class="btn btn-flash" href="${media(t.file, true)}" download>${icon("download")} Portrait (3:4)</a>`}
+          <button class="btn btn-ghost-inverse btn-icon" id="lbNextQ" aria-label="Next headshot" ${ordered.length < 2 ? raw("disabled") : ""}>${icon("arrow-right")}</button>
+        </div>
       </div>`.v;
       $("#lbClose").onclick = () => lb.close();
       $("#lbPrev").onclick = () => step(-1);
       $("#lbNext").onclick = () => step(1);
+      $("#lbPrevQ").onclick = () => step(-1);
+      $("#lbNextQ").onclick = () => step(1);
     };
     const step = (d) => {
       current = (current + d + ordered.length) % ordered.length;
@@ -1250,6 +1289,15 @@ export async function renderStudio(ctx, id) {
       if (e.key === "ArrowLeft") step(-1);
     });
     lb.addEventListener("click", (e) => e.target === lb && lb.close());
+    // Swipe left or right on the photo for the next or previous one.
+    let touchX = null;
+    lb.addEventListener("touchstart", (e) => (touchX = e.target.closest(".lb-img") && e.touches.length === 1 ? e.touches[0].clientX : null), { passive: true });
+    lb.addEventListener("touchend", (e) => {
+      if (touchX === null || ordered.length < 2) return;
+      const dx = e.changedTouches[0].clientX - touchX;
+      touchX = null;
+      if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
+    });
     $("#main").addEventListener("click", (e) => {
       const b = e.target.closest("[data-open]");
       if (b) openAt(b.dataset.open);
@@ -1422,16 +1470,17 @@ function renderUpload({ root, navigate }) {
         <p class="lede" style="margin-bottom:28px">Add 1–${MAX_SELFIES} recent photos of just you. More angles and expressions help the studio nail your likeness.</p>`}
         ${mustBuy
           ? html`<a class="btn btn-flash btn-lg" href="/#pricing" id="seePackages">${icon("arrow-right")} See packages</a>`
-          : html`<label class="dropzone" id="dz">
+          : html`<p class="quick-tips show-s">${icon("sun")} Face a window, just you, no sunglasses or filters. More tips below.</p>
+        <label class="dropzone" id="dz">
           <input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple aria-describedby="dzHelp" />
           <div>
             <span class="dz-icon">${icon("image-plus")}</span>
-            <p class="h-4" style="margin-top:16px">Drop photos here or <span style="text-decoration:underline;text-decoration-color:var(--flash-500);text-underline-offset:4px">browse</span></p>
+            <p class="h-4" style="margin-top:16px" id="dzTitle">Drop photos here or <span style="text-decoration:underline;text-decoration-color:var(--flash-500);text-underline-offset:4px">browse</span></p>
             <p class="small muted" id="dzHelp" style="margin-top:4px">JPG, PNG or WebP · up to ${MAX_SELFIES} photos</p>
           </div>
         </label>
         <div class="thumbs" id="thumbs" aria-live="polite"></div>
-        <div class="actions-bar">
+        <div class="develop-bar upload-go">
           <span class="mono muted tabular" id="count">0 / ${MAX_SELFIES} PHOTOS</span>
           <button class="btn btn-flash btn-lg" id="go" disabled>${icon("scan-face")} Check my photos</button>
         </div>`}
@@ -1486,12 +1535,25 @@ function renderUpload({ root, navigate }) {
     // Not until every chosen photo is ready, so none is left out.
     if (!uploading) go.disabled = !photos.length || preparing > 0;
     dz.classList.toggle("dz-compact", photos.length > 0);
+    // Full: the drop area says so rather than inviting more (9 Dec).
+    const full = photos.length + preparing >= MAX_SELFIES;
+    dz.classList.toggle("dz-full", full);
+    // (Focus on the drop area's input moves to its heading as it fills, so it
+    // isn't dropped on the page; Check my photos is next in the tab order.)
+    if (full && document.activeElement === input) {
+      $("#dzTitle").tabIndex = -1;
+      $("#dzTitle").focus();
+    }
+    input.disabled = full;
+    $("#dzTitle").innerHTML = full ? `${MAX_SELFIES} of ${MAX_SELFIES} photos added` : html`Drop photos here or <span style="text-decoration:underline;text-decoration-color:var(--flash-500);text-underline-offset:4px">browse</span>`.v;
+    $("#dzHelp").textContent = full ? "Remove one to add a different photo." : `JPG, PNG or WebP · up to ${MAX_SELFIES} photos`;
   };
 
   async function add(files) {
     const list = [...files].filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
     if (files.length && !list.length) return toast("Those files aren't photos. Try JPG, PNG or WebP.", "error");
     const room = MAX_SELFIES - photos.length - preparing;
+    if (list.length && room <= 0) return toast(`This shoot already has ${MAX_SELFIES} photos. Remove one to add a different photo.`, "info");
     if (list.length > room) toast(`Only ${MAX_SELFIES} photos per shoot — adding the first ${room}.`, "info");
     const chosen = list.slice(0, Math.max(0, room));
     preparing += chosen.length;

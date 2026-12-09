@@ -237,7 +237,9 @@ try {
     await context.route("**/api/billing/confirm", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ granted: false, paid: true, eventId: "purchase-test", value: 29, packageId: "starter", added: 0, appliedAt: new Date(Date.now() - ageMs).toISOString(), user }) }));
     const page = await context.newPage();
     await page.goto(BASE + "/app?checkout=success&session_id=cs_test_reopen");
-    await page.locator(".toast").first().waitFor();
+    // (A fresh order is said in a banner on the page since 9 Dec; a reopened
+    // link still gets the "already applied" toast.)
+    await page.locator(want ? "[data-paid-banner]" : ".toast").first().waitFor();
     await page.evaluate(() => window.scrollBy(0, 200));
     await page.waitForFunction(() => window.__sdkReady, null, { polling: 50, timeout: 8000 });
     const purchases = await page.evaluate(() => window.__metaCalls.filter((c) => c[0] === "track" && c[1] === "Purchase").length);
@@ -262,8 +264,9 @@ try {
     // (7 Dec: focus starts at the message, not the page body.)
     assert.equal(await page.evaluate(() => document.activeElement?.tagName + "|" + document.activeElement?.textContent.trim()), "H1|We couldn't confirm your payment yet.");
     await page.locator("#confirmRetry").click();
-    await page.locator(".toast.success").first().waitFor();
-    assert.match(await page.locator(".toast.success").first().innerText(), /3 shoots added/);
+    await page.locator("[data-paid-banner]").waitFor();
+    assert.match(await page.locator("[data-paid-banner]").innerText(), /3 shoots added/);
+    assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute("data-paid-banner")), true, "focus goes to the banner");
     assert.equal(calls, 2);
     pass("a confirm that fails after paying says so and Try again adds it");
     await context.close();
