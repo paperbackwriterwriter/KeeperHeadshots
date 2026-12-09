@@ -133,6 +133,14 @@ try {
     await p.locator("#formAlert").waitFor({ state: "visible" });
     assert.equal(tries, 1, "sign-in isn't held");
     assert.ok(await p.locator("#emailHint").isVisible());
+    // The forgot-password page suggests too, without holding the send.
+    await p.goto(`${BASE}/forgot-password`);
+    await p.locator("#forgotForm").waitFor();
+    await p.fill("#email", "someone@hotmial.com");
+    await p.press("#email", "Tab");
+    assert.match(await p.locator("#emailHint").innerText(), /Did you mean someone@hotmail\.com\?/);
+    await p.click("#useSuggestion");
+    assert.equal(await p.inputValue("#email"), "someone@hotmail.com");
     await ctx2.close();
   });
 

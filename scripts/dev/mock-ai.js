@@ -153,6 +153,7 @@ async function geminiCall(req, res, body, url) {
   res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ inlineData: { mimeType: "image/jpeg", data: jpg.toString("base64") } }] }, finishReason: "STOP" }] }));
 }
 
+const customerEmails = {};
 // Minimal Stripe API stand-in: customers, Checkout Sessions, and a fake
 // hosted payment page at /mock-pay/:id that marks the session paid.
 const stripeSessions = new Map();
@@ -171,6 +172,12 @@ function stripe(req, res, raw) {
   const form = Object.fromEntries(new URLSearchParams(raw || ""));
   const json = (o, code = 200) => (res.writeHead(code, { "content-type": "application/json" }), res.end(JSON.stringify(o)));
   if (req.method === "POST" && url.pathname === "/v1/customers") return json({ id: `cus_mock${++stripeSeq}`, object: "customer", email: form.email });
+  // A customer's email updated (the account's email changed); kept for tests.
+  if (req.method === "POST" && /^\/v1\/customers\/cus_[\w]+$/.test(url.pathname)) {
+    customerEmails[url.pathname.split("/").pop()] = form.email;
+    return json({ id: url.pathname.split("/").pop(), object: "customer", email: form.email });
+  }
+  if (req.method === "GET" && url.pathname === "/mock-customer-emails") return json(customerEmails);
   if (req.method === "POST" && url.pathname === "/v1/checkout/sessions") {
     // As Stripe does: no icon or logo on an embedded form (15 Nov).
     if (form.ui_mode === "embedded_page" && Object.keys(form).some((k) => /^branding_settings\[(icon|logo)\]/.test(k))) {
@@ -236,7 +243,7 @@ function stripe(req, res, raw) {
 http
   .createServer(async (req, res) => {
     const raw = await readBody(req);
-    if (req.url.startsWith("/v1/customers") || req.url.startsWith("/v1/checkout") || req.url.startsWith("/v1/promotion_codes") || req.url.startsWith("/mock-pay") || req.url.startsWith("/mock-refund")) return stripe(req, res, raw);
+    if (req.url.startsWith("/v1/customers") || req.url.startsWith("/mock-customer-emails") || req.url.startsWith("/v1/checkout") || req.url.startsWith("/v1/promotion_codes") || req.url.startsWith("/mock-pay") || req.url.startsWith("/mock-refund")) return stripe(req, res, raw);
     if (/^\/v\d+\.\d+\/\d+\/events/.test(req.url)) return meta(req, res, raw);
     // Google's token endpoint. The test makes up the "code": base64url JSON
     // with the claims it wants in the ID token, plus the PKCE challenge from

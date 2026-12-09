@@ -2,7 +2,7 @@ import { $, $$, html, raw, icon, logoMark, wordmark, api, state, toast, busy, ex
 
 import { mountTurnstile } from "../turnstile.js";
 import { PACKAGES, usd } from "../shared/catalog.js";
-import { emailSuggestion } from "../shared/email-typo.js";
+import { emailHint } from "./email-hint.js";
 import { wasPrice } from "./price.js";
 
 const DEMO = { email: "demo@keeperheadshots.com", password: "studio-demo" };
@@ -130,46 +130,14 @@ export function renderAuth({ root, navigate }, mode) {
     return f;
   };
 
-  // "Did you mean …@gmail.com?" under the email field: shown when the field
-  // loses focus, and on sign-up the first time the form is sent with that
-  // address (a second send keeps the address as typed). Sign-in only shows
-  // it: the address on file may be the one with the typo. Never for the
-  // address a team invitation filled in.
+  // "Did you mean …@gmail.com?" under the email field (./email-hint.js). On
+  // sign-up the first send with a suggested address is held once (a second
+  // send keeps the address as typed). Sign-in only shows it: the address on
+  // file may be the one with the typo. Never for the address a team
+  // invitation filled in.
   const emailInput = $("#email");
-  const emailHint = $("#emailHint");
+  const hint = emailHint(emailInput, $("#emailHint"), { except: prefill });
   let stoppedFor = "";
-  let shown = "";
-  const suggestionFor = (value) => (prefill && value.trim().toLowerCase() === prefill.toLowerCase() ? "" : emailSuggestion(value));
-  const showSuggestion = () => {
-    const fix = suggestionFor(emailInput.value);
-    // (Left as it is when unchanged: the field loses focus as the suggestion
-    // is tapped, and redrawing it then would swallow the tap.)
-    if (fix !== shown) emailHint.innerHTML = fix ? html`Did you mean <button type="button" class="link-btn" id="useSuggestion">${fix}</button>?`.v : "";
-    shown = fix;
-    emailHint.hidden = !fix;
-    // The field is described by the hint while it shows (unless an error
-    // message describes it).
-    if (fix && !emailInput.getAttribute("aria-invalid")) emailInput.setAttribute("aria-describedby", "emailHint");
-    else if (emailInput.getAttribute("aria-describedby") === "emailHint") emailInput.removeAttribute("aria-describedby");
-    return fix;
-  };
-  emailInput.addEventListener("blur", showSuggestion);
-  // Typing makes a shown suggestion out of date: hide it until the field is
-  // left again.
-  emailInput.addEventListener("input", () => {
-    if (!shown) return;
-    shown = "";
-    emailHint.replaceChildren();
-    emailHint.hidden = true;
-    if (emailInput.getAttribute("aria-describedby") === "emailHint") emailInput.removeAttribute("aria-describedby");
-  });
-  emailHint.addEventListener("click", (e) => {
-    const fix = e.target.closest("#useSuggestion")?.textContent;
-    if (!fix) return;
-    emailInput.value = fix;
-    showSuggestion();
-    emailInput.focus();
-  });
 
   // One request at a time, whichever button started it (the demo button
   // isn't the one disabled while busy).
@@ -183,11 +151,10 @@ export function renderAuth({ root, navigate }, mode) {
       $(`#${Object.keys(fields)[0]}`).focus();
       return;
     }
-    if (isUp && suggestionFor(data.email || "") && stoppedFor !== data.email.trim()) {
+    if (isUp && hint.suggestionFor(data.email) && stoppedFor !== data.email.trim()) {
       stoppedFor = data.email.trim();
       // Redrawn even if already showing, so the status message is announced.
-      shown = "";
-      showSuggestion();
+      hint.show({ redraw: true });
       emailInput.focus();
       return;
     }

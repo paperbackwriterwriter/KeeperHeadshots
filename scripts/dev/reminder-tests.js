@@ -353,6 +353,28 @@ const mockSwitch = (what, body) => fetch(`${M}/${what}`, { method: "POST", heade
     ok("…and the day's reminders still run", report?.reminders?.sent >= 1 && (await mailsTo(late.email)).length === 1, JSON.stringify(report?.reminders));
   } finally {
     fsp.readdir = realReaddir;
+  }
+  // Unsubscribing while storage fails is "try again", not "deleted" (9 Dec).
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const who = await person("unsubfail");
+    const realUpdate = users.update;
+    users.update = async () => {
+      throw new storage.StorageTimeoutError("put", "users/id/x.json", 20000);
+    };
+    let res;
+    try {
+      res = await fetch(`${base}/api/unsubscribe?token=${unsubscribeToken(who.id)}`, { method: "POST" });
+    } finally {
+      users.update = realUpdate;
+    }
+    const body = await res.json().catch(() => ({}));
+    ok("an unsubscribe that fails on storage says try again, not deleted", res.status === 503 && /try again/i.test(body.error || "") && !/deleted/i.test(body.error || ""), `${res.status} ${body.error}`);
+    const again = await fetch(`${base}/api/unsubscribe?token=${unsubscribeToken(who.id)}`, { method: "POST" });
+    ok("…and the retry turns the reminders off", again.status === 200 && !!(await users.byId(who.id)).remindersOff, `${again.status}`);
+    const gone = await fetch(`${base}/api/unsubscribe?token=${unsubscribeToken("usr_neverexisted0")}`, { method: "POST" });
+    ok("an account that doesn't exist is still 404", gone.status === 404, `${gone.status}`);
+  } finally {
     server.close();
   }
 }

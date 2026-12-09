@@ -3,6 +3,7 @@ import { CONTACT_EMAIL } from "./contact.js";
 import { PHOTO_FORMATS } from "../shared/catalog.js";
 import { currentFormat, formatName, saveFormat } from "./format.js";
 import { shareStatus, wireShareRemove } from "./share.js";
+import { emailHint } from "./email-hint.js";
 
 const plural = (n) => `${n} ${n === 1 ? "shoot" : "shoots"}`;
 function shootsLeft(plan, credits) {
@@ -33,6 +34,31 @@ const REAUTH_ERRORS = {
   stale: "Google didn't ask you to sign in again, so it didn't confirm it's you. Try again, and enter your Google password if it asks.",
 };
 
+// Changing the account's email (server.js /api/account/email, owner 9 Dec):
+// the new address and the current password, then the 6-digit code sent to
+// the new address. Opened by "Change" beside the address; open by itself
+// while a code is waiting.
+function emailChangePanel(u) {
+  const waiting = !!u.pendingEmail && u.hasPassword !== false;
+  return html`<section class="panel prefs" id="emailChange" aria-labelledby="email-change-title" ${waiting ? "" : raw("hidden")}>
+      <h2 class="h-3" id="email-change-title">Change your email</h2>
+      ${u.hasPassword === false
+        ? html`<p class="muted">You sign in with Google, which finds your account by its address. To change it, first set a password: under Password and sign-in, choose "Email me a link to set a password". Then come back here.</p>
+      <div class="security-actions"><button class="btn btn-ghost" type="button" data-close-email-change>Close</button></div>`
+        : html`<form class="form email-change" id="emailChangeForm" novalidate ${u.pendingEmail ? raw("hidden") : ""}>
+        <p class="muted">We'll send a 6-digit code to the new address to make sure it's yours. Once it's changed, you sign in with the new address, and your other devices are signed out.${u.google ? " Your account will no longer be linked to Google: sign in with the new address and your password." : ""}</p>
+        <div class="field"><label for="newEmail">New email</label><input class="input" id="newEmail" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@company.com" required /><span class="field-error" id="err-newEmail" hidden></span><span class="field-hint email-hint" id="newEmailHint" role="status" hidden></span></div>
+        <div class="field"><label for="currentPassword">Current password</label><input class="input" id="currentPassword" name="password" type="password" autocomplete="current-password" required /><span class="field-error" id="err-currentPassword" hidden></span></div>
+        <div class="security-actions"><button class="btn btn-flash" type="submit" id="sendEmailCode">Send code</button><button class="btn btn-ghost" type="button" data-close-email-change>Cancel</button></div>
+      </form>
+      <form class="form email-change" id="emailCodeForm" novalidate ${u.pendingEmail ? "" : raw("hidden")}>
+        <p class="muted" id="emailCodeNote">We sent a 6-digit code to <b id="pendingEmail" style="overflow-wrap:anywhere">${u.pendingEmail || ""}</b>. Enter it to finish. Check your spam folder too.</p>
+        <div class="field"><label for="changeCode">6-digit code</label><input class="input" id="changeCode" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" placeholder="123 456" aria-describedby="emailCodeNote" required /><span class="field-error" id="err-changeCode" hidden></span></div>
+        <div class="security-actions"><button class="btn btn-flash" type="submit" id="confirmEmailCode">Change my email</button><button class="btn btn-ghost" type="button" id="emailChangeAgain">Use a different address</button></div>
+      </form>`}
+    </section>`;
+}
+
 export function renderAccount({ root, navigate }) {
   takeReauthReturn();
   const u = state.user;
@@ -53,7 +79,7 @@ export function renderAccount({ root, navigate }) {
             <button class="btn btn-ghost btn-sm" type="button" id="cancelName">Cancel</button>
             <span class="field-error" id="nameErr" role="alert" hidden></span>
           </form></dd></div>
-        <div><dt>Email</dt><dd>${raw(esc(u.email).replace("@", "@<wbr>"))}</dd></div>
+        <div><dt>Email</dt><dd><span id="emailText">${raw(esc(u.email).replace("@", "@<wbr>"))}</span>${u.demo ? "" : html` <button class="link-btn" type="button" id="editEmail" aria-expanded="${u.pendingEmail && u.hasPassword !== false ? "true" : "false"}" aria-controls="emailChange">Change</button>`}</dd></div>
         <div><dt>Member since</dt><dd>${u.createdAt ? date(u.createdAt) : "—"}</dd></div>
         <div><dt>Shoots left</dt><dd>${shootsLeft(u.plan, credits)}</dd></div>
       </dl>
@@ -67,6 +93,7 @@ export function renderAccount({ root, navigate }) {
       <p class="muted">${u.emailVerified
         ? html`Your team invitation let you start your team shoot. To set up a team of your own or get our emails, confirm ${u.email} yourself: press "Send another" below, then enter the 6-digit code from that email.`
         : html`Confirm ${u.email} with the 6-digit code or link in the email we sent when you signed up. Check your spam folder too. Confirming shows the address is yours, so this account and its headshots stay with you.`}</p>
+      <p class="small muted">Wrong address? <button class="link-btn" type="button" data-open-email-change>Change your email</button> and confirm the new one instead.</p>
       <form class="verify-code" data-verify-code novalidate>
         <label class="sr-only" for="verifyCode">6-digit code</label>
         <input class="input" id="verifyCode" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" placeholder="123 456" aria-describedby="verifyCodeErr" />
@@ -75,7 +102,8 @@ export function renderAccount({ root, navigate }) {
       </form>
       <p class="verify-resend">Didn't get it? <button class="link-btn" type="button" data-resend-verify>Send another</button></p>
     </section>`}
-    <p class="small muted" style="margin-top:12px">Need to change your email? <a class="link" href="/contact?topic=general" data-link>Contact us</a>. Your data and rights are explained in our <a class="link" href="/privacy" data-link>Privacy Policy</a>.</p>
+    ${u.demo ? "" : emailChangePanel(u)}
+    <p class="small muted" style="margin-top:12px">Your data and rights are explained in our <a class="link" href="/privacy" data-link>Privacy Policy</a>.</p>
 
     ${u.demo
       ? ""
@@ -224,16 +252,111 @@ export function renderAccount({ root, navigate }) {
       restore();
     }
   });
+  // Email: changed with a code sent to the new address (emailChangePanel).
+  const emailPanel = $("#emailChange", root);
+  const editEmail = $("#editEmail", root);
+  const changeForm = $("#emailChangeForm", root);
+  const codeForm = $("#emailCodeForm", root);
+  const fieldError = (id, message) => {
+    const el = $(`#err-${id}`, root);
+    const input = $(`#${id}`, root);
+    el.hidden = !message;
+    el.textContent = message || "";
+    if (message) input.setAttribute("aria-invalid", "true"), input.setAttribute("aria-describedby", el.id);
+    else if (input.getAttribute("aria-invalid")) input.removeAttribute("aria-invalid"), input.removeAttribute("aria-describedby");
+  };
+  const openEmailChange = (open) => {
+    emailPanel.hidden = !open;
+    editEmail?.setAttribute("aria-expanded", String(open));
+    if (open) (codeForm && !codeForm.hidden ? $("#changeCode", root) : $("#newEmail", root) || $("[data-close-email-change]", emailPanel))?.focus();
+    else editEmail?.focus();
+  };
+  editEmail?.addEventListener("click", () => openEmailChange(emailPanel.hidden));
+  $("[data-open-email-change]", root)?.addEventListener("click", () => {
+    openEmailChange(true);
+    emailPanel.scrollIntoView({ block: "start" });
+  });
+  $$("[data-close-email-change]", root).forEach((b) => b.addEventListener("click", () => openEmailChange(false)));
+  emailPanel?.addEventListener("keydown", (e) => e.key === "Escape" && openEmailChange(false));
+  if (changeForm) {
+    const newEmail = $("#newEmail", root);
+    emailHint(newEmail, $("#newEmailHint", root));
+    newEmail.addEventListener("input", () => fieldError("newEmail"));
+    $("#currentPassword", root).addEventListener("input", () => fieldError("currentPassword"));
+    changeForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = newEmail.value.trim();
+      const password = $("#currentPassword", root).value;
+      fieldError("newEmail");
+      fieldError("currentPassword");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fieldError("newEmail", "Enter a valid email address."), newEmail.focus();
+      if (!password) return fieldError("currentPassword", "Enter your current password."), $("#currentPassword", root).focus();
+      const restore = busy($("#sendEmailCode", root), "Sending…");
+      try {
+        const r = await api("/api/account/email", { method: "POST", body: { email, password } });
+        state.user = r.user;
+        $("#pendingEmail", root).textContent = r.email;
+        $("#currentPassword", root).value = "";
+        changeForm.hidden = true;
+        codeForm.hidden = false;
+        $("#changeCode", root).value = "";
+        $("#changeCode", root).focus();
+      } catch (err) {
+        const f = err.data?.fields || {};
+        if (f.email) fieldError("newEmail", f.email);
+        if (f.password) fieldError("currentPassword", f.password);
+        if (!f.email && !f.password) toast(err.message, "error", 7000);
+        (f.email ? newEmail : $("#currentPassword", root)).focus();
+      } finally {
+        restore();
+      }
+    });
+    $("#changeCode", root).addEventListener("input", () => fieldError("changeCode"));
+    $("#emailChangeAgain", root).addEventListener("click", () => {
+      codeForm.hidden = true;
+      changeForm.hidden = false;
+      fieldError("changeCode");
+      newEmail.focus();
+    });
+    codeForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const code = $("#changeCode", root).value.replace(/\D/g, "");
+      if (code.length !== 6) return fieldError("changeCode", "Enter the 6-digit code."), $("#changeCode", root).focus();
+      const restore = busy($("#confirmEmailCode", root), "Changing…");
+      try {
+        const r = await api("/api/account/email/confirm", { method: "POST", body: { code } });
+        state.user = r.user;
+        refreshUserChip();
+        toast(`Your email is now ${r.user.email}.${r.googleUnlinked ? " Sign in with it and your password from now on." : ""}`, "success", 8000);
+        renderAccount({ root, navigate });
+        $("#editEmail", root)?.focus();
+        return;
+      } catch (err) {
+        restore();
+        if (err.data?.code === "no_pending" || err.data?.code === "rate_limited") {
+          toast(err.message, "error", 7000);
+          codeForm.hidden = true;
+          changeForm.hidden = false;
+          newEmail.focus();
+          return;
+        }
+        fieldError("changeCode", err.data?.fields?.code || err.message);
+        $("#changeCode", root).focus();
+      }
+    });
+  }
   const rem = $("#remindersOn", root);
   // Changed in another tab: show the account's settings as they are now.
-  const facts = (x) => [x.hasPassword, x.google, x.plan?.credits || 0].join();
+  const facts = (x) => [x.hasPassword, x.google, x.plan?.credits || 0, x.email].join();
   const onUser = () => {
     if (!document.body.contains(rem)) return document.removeEventListener("ahg:user-changed", onUser);
     const u2 = state.user;
     if (!u2) return;
     // A password set, Google linked or shoots bought elsewhere change how
     // deleting is confirmed and its warning: drawn again, unless being edited.
-    if (facts(u2) !== facts(u) && $("#deleteForm", root)?.hidden && nameForm?.hidden) return renderAccount({ root, navigate });
+    // (The address changed elsewhere: drawn again even mid-edit, as a code
+    // waiting for the old change no longer means anything.)
+    if (u2.email !== u.email || (facts(u2) !== facts(u) && $("#deleteForm", root)?.hidden && nameForm?.hidden && (!emailPanel || emailPanel.hidden))) return renderAccount({ root, navigate });
     if (!rem.disabled) rem.checked = u2.emailReminders !== false;
     if (nameForm?.hidden) {
       $("#nameText", root).textContent = u2.name;

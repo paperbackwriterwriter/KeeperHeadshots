@@ -416,6 +416,21 @@ try {
       await context.close();
     }
     pass("with no approved review, pricing keeps its space below the dark section");
+    // How it works sits close under the hero (9 Dec: the gap was tightened).
+    for (const width of [390, 1280]) {
+      const context = await contextFor({ width, adVisitor: false });
+      const page = await context.newPage();
+      await page.goto(BASE + "/");
+      await page.locator("#how .eyebrow").waitFor();
+      const gap = await page.evaluate(() => {
+        const hero = document.querySelector(".hero");
+        const bottom = Math.max(...[...hero.querySelectorAll("*")].map((e) => e.getBoundingClientRect().bottom));
+        return document.querySelector("#how .eyebrow").getBoundingClientRect().top - bottom;
+      });
+      assert.ok(gap > 48 && gap < 140, `${width}: ${gap}px`);
+      await context.close();
+    }
+    pass("How it works sits close under the hero");
     // A link to /#pricing from another page lands on pricing, though the
     // reviews above it appear after the scroll.
     const reviews = { count: 3, average: 5, reviews: [1, 2, 3].map((n) => ({ name: `Reviewer ${n}`, rating: 5, text: "Natural looking headshots with great backdrops and outfits. ".repeat(6), date: "2026-11-13" })) };

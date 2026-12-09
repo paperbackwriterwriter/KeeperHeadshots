@@ -12,8 +12,8 @@ import { ogImage } from "./lib/og.js";
 import * as showcase from "./lib/showcase.js";
 import * as reviews from "./lib/reviews.js";
 import { CONTACT_TO } from "./lib/contact.js";
-import { knownDevice, originDevice, markOrigin, newOriginId, hashPassword, verifyPassword, setSession, clearSession, revokeSession, currentUser, requireUser, publicUser, emailToken, checkEmailToken, emailCode, checkEmailCode, emailVerified, ownsMailbox, resetToken, checkResetToken, resetFingerprint, markReauth, reauthed, clearReauth } from "./lib/auth.js";
-import { mailEnabled, sendMail, verificationEmail, passwordResetEmail, teamInviteEmail, MAIL_FROM, ADDRESS_LIKE, isEmailAddress } from "./lib/mail.js";
+import { knownDevice, originDevice, markOrigin, newOriginId, hashPassword, verifyPassword, setSession, clearSession, revokeSession, currentUser, requireUser, publicUser, emailToken, checkEmailToken, emailCode, checkEmailCode, emailVerified, ownsMailbox, resetToken, checkResetToken, resetFingerprint, markReauth, reauthed, clearReauth, emailChangeCode, checkEmailChangeCode, pendingEmailLive } from "./lib/auth.js";
+import { mailEnabled, sendMail, verificationEmail, passwordResetEmail, teamInviteEmail, emailChangeCodeEmail, emailChangedEmail, MAIL_FROM, ADDRESS_LIKE, isEmailAddress } from "./lib/mail.js";
 import { checkHuman, turnstileSiteKey } from "./lib/turnstile.js";
 import * as google from "./lib/google.js";
 import { pageFor, blogIndexPage, blogArticlePage, blogNotFoundPage, blogSitemap, isCanonicalHost } from "./lib/seo.js";
@@ -29,7 +29,7 @@ import { lookFor, MAX_LOOKS, MAX_SELFIES, MAX_RESUMES, MIN_CHECK_SCORE, RECOMMEN
 import { seed, DEMO } from "./scripts/seed.js";
 import { customersSection } from "./public/js/shared/customers.js";
 import { reviewsSection } from "./public/js/shared/reviews.js";
-import { planFor, ownerEmail, creditSource, PlanError, FREE, DEMO_READ_ONLY, NO_SHOOTS_LEFT, CHOOSE_PACKAGE, EMAIL_UNCONFIRMED } from "./lib/plan.js";
+import { planFor, ownerEmail, creditSource, PlanError, FREE, freeShootOffered, DEMO_READ_ONLY, NO_SHOOTS_LEFT, CHOOSE_PACKAGE, EMAIL_UNCONFIRMED } from "./lib/plan.js";
 import { browserDetails, gpc, metaPixelId, track as trackMetaEvent } from "./lib/meta.js";
 import { runCleanup, finishStuckDeletions } from "./lib/cleanup.js";
 import { finishDeletion } from "./lib/account-deletion.js";
@@ -41,7 +41,7 @@ import crypto from "node:crypto";
 import { withCounter, readCounter, overLimit, hashId, DAY_MS } from "./lib/ratelimit.js";
 import { recordStep, funnelReport, countedAccount } from "./lib/stats.js";
 import * as teams from "./lib/teams.js";
-import { billingEnabled, createCheckout, confirm as confirmCheckout, sync as syncPurchases, handleWebhook, stripePublishableKey, stripeMode, isSignatureError } from "./lib/billing.js";
+import { billingEnabled, updateCustomerEmail, createCheckout, confirm as confirmCheckout, sync as syncPurchases, handleWebhook, stripePublishableKey, stripeMode, isSignatureError } from "./lib/billing.js";
 
 // Errors logged in production are emailed as a short summary (lib/alert.js).
 installErrorAlerts();
@@ -613,6 +613,119 @@ app.post("/api/auth/verify/resend", requireUser, async (req, res) => {
     return res.status(502).json({ error: "We couldn't send the email just now. Please try again in a few minutes." });
   }
   res.json({ status: "sent", email: user.email });
+});
+
+/* Changing the account's email (owner, 9 Dec). Step 1: the new address and
+   the current password; a 6-digit code goes to the new address. Step 2: the
+   code makes the change, which also confirms the new address. An account
+   without a password (Google only) sets one first: Google sign-in finds
+   accounts by their address, so the change unlinks Google until the person
+   signs in with a Google account on the new address. The old address is
+   told, and Stripe's receipts follow. */
+app.post("/api/account/email", requireUser, async (req, res) => {
+  const u = req.user;
+  if (u.demo) return res.status(403).json({ error: DEMO_READ_ONLY, code: "demo_read_only" });
+  if (!u.password) return res.status(400).json({ error: "Set a password first (Password and sign-in, below), then change your email.", code: "needs_password" });
+  const to = String(req.body?.email || "").toLowerCase().trim();
+  const password = String(req.body?.password || "").slice(0, 1000);
+  const fields = {};
+  if (!isEmail(to)) fields.email = "Enter a valid email address.";
+  else if (to === u.email.toLowerCase()) fields.email = "That's already your email address.";
+  else if (to === DEMO.email) fields.email = "That address can't be used.";
+  if (!password) fields.password = "Enter your current password.";
+  if (Object.keys(fields).length) return res.status(400).json({ error: Object.values(fields)[0], fields });
+  const tooMany = { error: "Too many tries today. Please try again tomorrow, or contact us and we'll help.", code: "rate_limited" };
+  // Each try counts against the account (guessing the password). The
+  // connection's and the new mailbox's allowances count only codes actually
+  // sent, so nobody can use them up to block someone else's change: 3 a day
+  // from one account to one mailbox, 10 a day to a mailbox from everyone.
+  if (await overLimit("emailchange", u.id, 10, DAY_MS)) return res.status(429).json(tooMany);
+  if (!(await verifyPassword(password, u.password))) return res.status(400).json({ error: "That password isn't right.", fields: { password: "That password isn't right." } });
+  const holder = await users.byEmail(to);
+  if (holder && holder.id !== u.id) return res.status(409).json({ error: "Another account already uses that address.", fields: { email: "Another account already uses that address." } });
+  if (!mailEnabled()) return res.status(503).json({ error: "Email isn't set up on this site yet. Please contact us." });
+  const sends = await Promise.all([overLimit("emailchangesent", u.id, 5, DAY_MS), overLimit("emailchangeip", req.ip || "unknown", 20, DAY_MS), overLimit("emailchangeto", hashId(`${u.id}:${canonicalEmail(to)}`), 3, DAY_MS), overLimit("emailchangetoall", canonicalEmail(to), 10, DAY_MS)]);
+  if (sends.some(Boolean)) return res.status(429).json(tooMany);
+  const pending = { email: to, at: new Date().toISOString() };
+  const { subject, text, html } = emailChangeCodeEmail({ name: u.name, code: emailChangeCode(u.id, pending), link: `${appOrigin(req)}/app/account` });
+  try {
+    await sendMail({ from: { name: "Keeper Headshots", address: MAIL_FROM }, to: { name: u.name, address: to }, subject, text, html });
+  } catch (err) {
+    console.error("[email-change] code not sent", u.id, err.message);
+    return res.status(502).json({ error: "We couldn't send the code just now. Please try again in a few minutes." });
+  }
+  // Saved once the code is on its way, so the page never waits for a code
+  // that wasn't sent.
+  const updated = await users.update(u.id, (x) => void (x.pendingEmail = pending));
+  console.log("[email-change] code sent", u.id);
+  res.json({ status: "sent", email: to, user: publicUser(updated) });
+});
+
+app.post("/api/account/email/confirm", requireUser, async (req, res) => {
+  const pending = req.user.pendingEmail;
+  if (!pendingEmailLive(pending)) return res.status(400).json({ error: "That code has expired. Enter your new address again to get a new one.", code: "no_pending" });
+  const tooMany = { error: "Too many tries. Enter your new address again to get a new code.", code: "rate_limited" };
+  if (await overLimit("emailchangecodeip", req.ip || "unknown", 30)) return res.status(429).json(tooMany);
+  // Counting the try and checking the code are one write.
+  let spent = false;
+  let right = false;
+  await users.update(req.user.id, (u) => {
+    const p = u.pendingEmail;
+    spent = !p || p.email !== pending.email || p.at !== pending.at || (p.tries || 0) >= 8;
+    right = false;
+    if (spent) return UNCHANGED;
+    p.tries = (p.tries || 0) + 1;
+    right = checkEmailChangeCode(u.id, p, req.body?.code);
+  });
+  if (spent) return res.status(429).json(tooMany);
+  if (!right) return res.status(400).json({ error: "That code isn't right. Check the latest email we sent to your new address.", fields: { code: "That code isn't right." } });
+  const from = req.user.email;
+  const to = pending.email;
+  const wasConfirmed = ownsMailbox(req.user);
+  // The new mailbox's free-shoot use and photo checks come with it, as they
+  // would for a new account on that mailbox (users.create).
+  const [claimed, mailboxUsed] = await Promise.all([getJSON(freeClaimKey(to)).catch(() => null), mailboxChecks.used(to).catch(() => 0)]);
+  let googleUnlinked = false;
+  let updated;
+  try {
+    updated = await users.changeEmail(req.user.id, from, to, (u) => {
+      if (u.pendingEmail?.email !== to) throw Object.assign(new Error("Another change was started."), { status: 409 });
+      // Signed out meanwhile everywhere (a reset, a Google takeover, "No, it
+      // wasn't me"): this session no longer speaks for the account.
+      if ((u.sessionVersion || 0) !== (req.user.sessionVersion || 0)) throw Object.assign(new Error("Signed out meanwhile."), { status: 409 });
+      u.email = to;
+      confirmEmail(u);
+      googleUnlinked = !!u.googleSub;
+      delete u.googleSub;
+      delete u.pendingEmail;
+      u.verifySends = [];
+      u.verifyCodeTries = 0;
+      if (claimed && freeShootOffered()) u.usage = { ...u.usage, freeShootUsed: true };
+      if (mailboxUsed > (u.usage?.checks || 0)) u.usage = { ...u.usage, checks: mailboxUsed };
+      // Every other device is signed out (this one is signed in again below),
+      // so someone who got in with the password can't keep a session the
+      // owner doesn't know about.
+      u.sessionVersion = (u.sessionVersion || 0) + 1;
+      u.revokedSessions = [];
+      u.emailChangedAt = new Date().toISOString();
+    });
+  } catch (err) {
+    if (err?.status === 409) return res.status(409).json({ error: "Your account changed in another window. Reload the page.", code: "conflict" });
+    throw err;
+  }
+  if (!updated) return res.status(409).json({ error: "Another account now uses that address.", fields: { code: "Another account now uses that address." } });
+  setSession(res, updated);
+  console.log("[email-change] changed", updated.id, googleUnlinked ? "(google unlinked)" : "");
+  // The old address is told only if it was confirmed as this account's: an
+  // unconfirmed one may be a stranger's (a mistyped sign-up, the usual reason
+  // to change).
+  if (mailEnabled() && wasConfirmed) {
+    const { subject, text, html } = emailChangedEmail({ name: updated.name, newEmail: to, link: `${appOrigin(req)}/app/account` });
+    background(sendMail({ from: { name: "Keeper Headshots", address: MAIL_FROM }, to: { name: updated.name, address: from }, subject, text, html }).catch((err) => console.warn("[email-change] notice to the old address failed", updated.id, err.message)));
+  }
+  background(updateCustomerEmail(updated).catch((err) => console.warn("[email-change] Stripe customer email not updated", updated.id, err.message)));
+  const eventId = wasConfirmed ? undefined : afterVerified(updated, req);
+  res.json({ status: "changed", user: publicUser(updated), googleUnlinked, eventId });
 });
 
 app.post("/api/auth/signout", async (req, res) => {
@@ -2529,10 +2642,20 @@ const REMINDER_STATE = "cron/reminders-state.json";
 app.post("/api/unsubscribe", express.urlencoded({ extended: false, limit: "2kb" }), async (req, res) => {
   const uid = checkUnsubscribeToken(req.query.token || req.body?.token);
   if (!uid) return res.status(400).json({ error: "This unsubscribe link isn't valid. You can turn reminders off on your account page." });
-  const user = await users.update(uid, (u) => {
-    if (u.remindersOff) return UNCHANGED;
-    u.remindersOff = new Date().toISOString();
-  }).catch(() => null);
+  // A storage failure (a time-out, say) is "try again", not "deleted" (9 Dec).
+  let user;
+  try {
+    user = await users.update(uid, (u) => {
+      if (!u || u.remindersOff) return UNCHANGED;
+      u.remindersOff = new Date().toISOString();
+    });
+  } catch (err) {
+    if (!(err?.status < 500)) {
+      console.error("[reminders] unsubscribe failed", uid, err?.message);
+      return res.status(503).json({ error: "We couldn't save that just now. Please try again in a minute." });
+    }
+    user = null; // the account is being deleted
+  }
   if (!user) return res.status(404).json({ error: "We couldn't find that account. It may have been deleted." });
   console.log("[reminders] unsubscribed", uid);
   res.json({ ok: true });

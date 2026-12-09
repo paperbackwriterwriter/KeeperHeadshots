@@ -75,6 +75,7 @@ run interrupted-take env DATA_DIR="$DATA" node scripts/dev/interrupted-take-test
 run race node scripts/dev/race-tests.js
 run reset node scripts/dev/reset-tests.js
 run signout node scripts/dev/signout-tests.js
+run email-change node scripts/dev/email-change-tests.js
 run verification node scripts/dev/verification-tests.js
 run hardening env DATA_DIR="$DATA" QA_ADMIN_TOKEN=ci-admin-token-ci-admin-token BASE2=http://localhost:3101 node scripts/dev/hardening-tests.js
 run cleanup node scripts/dev/cleanup-tests.js

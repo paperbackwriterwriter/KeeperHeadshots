@@ -37,6 +37,8 @@ Legend for "who": anon = anyone; user = signed in (requireUser: signed cookie + 
 | 8 | GET /api/auth/google/callback (310) | state cookie plus nonce | next checked again; no-store | fuzz (expired path), code; google-tests exist | OK. auth_time gap: known. |
 | 9 | POST /api/auth/verify (430) | HMAC token (3 days, bound to email) | regex | fuzz | OK |
 | 10 | POST /api/auth/verify/code (504) | user | 6 digits; 8/h per account and per address, 30/h per IP, 20/day per mailbox, 20 lifetime | fuzz | OK |
+| 10a | POST /api/account/email (9 Dec) | user, not demo, has a password | current password; 10 tries/day per account; codes sent: 5/day per account, 20/day per connection, 3/day per account and new mailbox, 10/day per new mailbox (counted only when a code is sent, so nobody can block another's change) | email-change-tests | OK |
+| 10b | POST /api/account/email/confirm (9 Dec) | user with a code waiting (24 h) | 6 digits tied to that request; 8 tries per code, 30/h per IP; refuses if the session was signed out meanwhile; new address claimed write-once; other devices signed out; old address told only if it was confirmed | email-change-tests + review | OK |
 | 11 | POST /api/auth/verify/resend (534) | user | 1/min, 5/day (atomic) | fuzz | OK |
 | 12 | POST /api/auth/signout (562) | cookie | revokes sid | code | OK (SameSite=Lax plus Origin stop CSRF sign-out) |
 | 13 | POST /api/auth/password/forgot (583) | anon | isEmail, Turnstile, 3/h per account, same answer whether or not the account exists | fuzz | OK |

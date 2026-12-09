@@ -1,6 +1,7 @@
 import { $, html, icon, api, state, toast, busy, logoMark, wordmark } from "../core.js";
 import { mountTurnstile } from "../turnstile.js";
 import { pageUrl } from "../pixel.js";
+import { emailHint } from "./email-hint.js";
 
 // Password reset: /forgot-password asks for the email address and sends a
 // one-hour link; /reset?token=… (the link in that email) sets a new password.
@@ -38,7 +39,7 @@ export function renderForgot({ root }) {
     <p class="lede">Enter the email address you signed up with and we'll send you a link to choose a new password.</p>
     <form class="form reset-form" id="forgotForm" novalidate>
       <div class="form-alert" id="formAlert" role="alert" hidden></div>
-      <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@company.com" value="${prefill}" required /><span class="field-error" id="err-email" hidden></span></div>
+      <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@company.com" value="${prefill}" required /><span class="field-error" id="err-email" hidden></span><span class="field-hint email-hint" id="emailHint" role="status" hidden></span></div>
       <div class="turnstile-slot" id="botCheck"></div>
       <button class="btn btn-flash btn-lg btn-block" type="submit" id="submit">Email me a reset link ${icon("arrow-right")}</button>
     </form>
@@ -51,6 +52,9 @@ export function renderForgot({ root }) {
   const human = mountTurnstile($("#botCheck"), { action: "reset" });
 
   email.addEventListener("input", () => clearFieldError(email));
+  // "Did you mean …@gmail.com?" (./email-hint.js): shown, never holding the
+  // send, since the account's address may be the one with the typo.
+  emailHint(email, $("#emailHint"));
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     alertBox.hidden = true;

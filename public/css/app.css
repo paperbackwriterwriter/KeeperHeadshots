@@ -413,6 +413,9 @@ h1[tabindex="-1"]:focus, h1[tabindex="-1"]:focus-visible { box-shadow: none; out
 
 /* ---------- 8. Sections ---------- */
 .section { padding: var(--s-9) 0; position: relative; }
+/* Home: How it works follows the hero directly (the stats row between them
+   went on 9 Dec), so the hero's own bottom space is most of the gap. */
+.hero + #how { padding-top: var(--s-5); }
 /* No lone word on the last line: headings and labels balance their lines,
    paragraphs avoid a single-word last line. */
 h1, h2, h3, .display, .eyebrow, .h-4 { text-wrap: balance; }
@@ -1475,6 +1478,8 @@ dialog.lightbox[open] { animation: zoomIn var(--dur-3) var(--ease-out); }
 .account-facts { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4) var(--s-5); flex: 1; min-width: 0; }
 .account-facts dt { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-subtle); }
 .account-facts dd { margin: 4px 0 0; font-weight: 600; overflow-wrap: break-word; }
+.email-change { margin-top: var(--s-4); max-width: 460px; }
+.email-change > p { margin: 0; }
 .account-facts .link-btn { margin-left: 6px; font-weight: 500; }
 .name-edit { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; align-items: center; }
 .name-edit[hidden] { display: none; }
