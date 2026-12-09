@@ -625,6 +625,14 @@ p, li, dd, .lede, figcaption { text-wrap: pretty; }
 .btn-google { --btn-bg: #ffffff; --btn-fg: #1f1f1f; --btn-bd: #747775; margin-top: var(--s-6); gap: 12px; font-weight: 600; }
 .btn-google:hover { --btn-bg: #f7f8f8; --btn-bd: #1f1f1f; }
 .google-g { width: 20px; height: 20px; flex: none; }
+/* Sign-up after "Choose <package>": the package and price chosen. */
+.auth-pkg { margin-top: var(--s-5); padding: var(--s-4); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); font-size: var(--fs-sm); }
+.auth-pkg-price { display: grid; text-align: right; }
+.auth-pkg-price b { font-size: 1.25rem; }
+.auth-pkg-change { margin: var(--s-2) 0 0; text-align: right; }
+.auth-pkg-change + .btn-google { margin-top: var(--s-5); }
+.email-hint { font-size: var(--fs-sm); }
+.email-hint .link-btn { color: var(--text); font-weight: 600; }
 .auth-or { display: flex; align-items: center; gap: var(--s-3); margin-top: var(--s-5); color: var(--text-muted); font-size: var(--fs-sm); }
 .auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .auth-or + .form { margin-top: var(--s-4); }

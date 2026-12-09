@@ -1,6 +1,8 @@
 import { $, $$, html, raw, icon, logoMark, wordmark, api, state, toast, busy, example, safeNext } from "../core.js";
 
 import { mountTurnstile } from "../turnstile.js";
+import { PACKAGES, usd } from "../shared/catalog.js";
+import { emailSuggestion } from "../shared/email-typo.js";
 
 const DEMO = { email: "demo@keeperheadshots.com", password: "studio-demo" };
 
@@ -28,6 +30,9 @@ export function renderAuth({ root, navigate }, mode) {
     params.delete("google");
     history.replaceState(history.state, "", `${location.pathname}${params.size ? `?${params}` : ""}`);
   }
+  // Came from "Choose <package>": say which one, so the price they picked
+  // stays in view while they create the account.
+  const chosen = isUp ? PACKAGES.find((p) => new RegExp(`^/app/buy/${p.id}(?:[?#]|$)`).test(dest)) : null;
   const googleHref = `/api/auth/google?mode=${isUp ? "signup" : "signin"}${next ? `&next=${encodeURIComponent(next)}` : ""}`;
 
   const mosaic = ["strip-1", "hero-2", "strip-2", "rv-2", "strip-3", "hero-4", "strip-4", "rv-3", "hero-7", "strip-5", "hero-1", "strip-6", "rv-1", "strip-7", "hero-6", "hero-9"].map((id) => example(id, 360));
@@ -40,6 +45,10 @@ export function renderAuth({ root, navigate }, mode) {
         <p class="eyebrow"><span class="dot"></span>${isUp ? "Step 1 of 3" : "Welcome back"}</p>
         <h1 class="display h-2">${isUp ? "Create your account" : "Sign in to your studio"}</h1>
         <p class="muted">${isUp ? (dest.startsWith("/join") ? "Your shoots, photo checks and proofs are saved here." : `Then ${dest.startsWith("/app/buy/") ? "check out" : "choose a package"} and upload a few selfies. Your first package is covered by our money-back guarantee.`) : "Pick up where you left off — your proofs are waiting."}</p>
+        ${chosen
+          ? html`<div class="auth-pkg" id="chosenPackage"><div><b>${chosen.name} package</b><div class="muted">${chosen.shoots} shoots · ${chosen.features[1].toLowerCase()}</div></div><div class="auth-pkg-price"><b>${usd(chosen.price)}</b><span class="muted">one-time</span></div></div>
+        <p class="small auth-pkg-change"><a class="link" href="/#pricing" data-link>Change package</a></p>`
+          : ""}
         ${showGoogle
           ? html`<a class="btn btn-google btn-lg btn-block" href="${googleHref}" id="googleBtn">${GOOGLE_G} Continue with Google</a>
         <div class="auth-or" role="separator"><span>or use your email</span></div>`
@@ -49,7 +58,7 @@ export function renderAuth({ root, navigate }, mode) {
           ${isUp
             ? html`<div class="field"><label for="name">Full name</label><input class="input" id="name" name="name" autocomplete="name" placeholder="Maya Okafor" required /><span class="field-error" id="err-name" hidden></span></div>`
             : ""}
-          <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@company.com" value="${prefill}" required /><span class="field-error" id="err-email" hidden></span></div>
+          <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@company.com" value="${prefill}" required /><span class="field-error" id="err-email" hidden></span><span class="field-hint email-hint" id="emailHint" role="status" hidden></span></div>
           <div class="field">
             ${isUp
               ? html`<label for="password">Password</label>`
@@ -120,6 +129,31 @@ export function renderAuth({ root, navigate }, mode) {
     return f;
   };
 
+  // "Did you mean …@gmail.com?" under the email field: shown when the field
+  // loses focus, and the first time the form is sent with that address (a
+  // second send keeps the address as typed).
+  const emailInput = $("#email");
+  const emailHint = $("#emailHint");
+  let stoppedFor = "";
+  let shown = "";
+  const showSuggestion = () => {
+    const fix = emailSuggestion(emailInput.value);
+    // (Left as it is when unchanged: the field loses focus as the suggestion
+    // is tapped, and redrawing it then would swallow the tap.)
+    if (fix !== shown) emailHint.innerHTML = fix ? html`Did you mean <button type="button" class="link-btn" id="useSuggestion">${fix}</button>?`.v : "";
+    shown = fix;
+    emailHint.hidden = !fix;
+    return fix;
+  };
+  emailInput.addEventListener("blur", showSuggestion);
+  emailHint.addEventListener("click", (e) => {
+    const fix = e.target.closest("#useSuggestion")?.textContent;
+    if (!fix) return;
+    emailInput.value = fix;
+    showSuggestion();
+    emailInput.focus();
+  });
+
   // One request at a time, whichever button started it (the demo button
   // isn't the one disabled while busy).
   let inFlight = false;
@@ -130,6 +164,12 @@ export function renderAuth({ root, navigate }, mode) {
     setErrors(fields);
     if (Object.keys(fields).length) {
       $(`#${Object.keys(fields)[0]}`).focus();
+      return;
+    }
+    if (emailSuggestion(data.email) && stoppedFor !== data.email.trim()) {
+      stoppedFor = data.email.trim();
+      showSuggestion();
+      emailInput.focus();
       return;
     }
     inFlight = true;
