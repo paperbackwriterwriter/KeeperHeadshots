@@ -181,6 +181,9 @@ document.addEventListener("focusin", (e) => {
   const bar = document.querySelector(".develop-bar");
   const el = e.target;
   if (!bar || !(el instanceof Element) || bar.contains(el) || el.closest("dialog")) return;
+  // Keyboard focus only: scrolling between a click's press and release (or a
+  // tap's) sent the click to whatever was under the pointer by then (QA 11 Dec).
+  if (!el.matches(":focus-visible")) return;
   const top = bar.getBoundingClientRect().top;
   const r = el.getBoundingClientRect();
   if (r.bottom > top && r.top < innerHeight) window.scrollBy({ top: r.bottom - top + 16, behavior: "instant" });

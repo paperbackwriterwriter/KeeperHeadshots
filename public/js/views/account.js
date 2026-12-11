@@ -262,8 +262,14 @@ export function renderAccount({ root, navigate }) {
     const input = $(`#${id}`, root);
     el.hidden = !message;
     el.textContent = message || "";
-    if (message) input.setAttribute("aria-invalid", "true"), input.setAttribute("aria-describedby", el.id);
-    else if (input.getAttribute("aria-invalid")) input.removeAttribute("aria-invalid"), input.removeAttribute("aria-describedby");
+    // The field's own description (the code note, the typo hint) stays linked
+    // alongside the error.
+    const base = (input.getAttribute("aria-describedby") || "").split(/\s+/).filter((x) => x && x !== el.id);
+    const ids = message ? [el.id, ...base] : base;
+    if (message) input.setAttribute("aria-invalid", "true");
+    else input.removeAttribute("aria-invalid");
+    if (ids.length) input.setAttribute("aria-describedby", ids.join(" "));
+    else input.removeAttribute("aria-describedby");
   };
   const openEmailChange = (open) => {
     emailPanel.hidden = !open;

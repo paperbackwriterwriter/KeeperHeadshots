@@ -35,7 +35,7 @@ Method: own API scripts (zz-b2-t1..t10, since deleted), existing suites run agai
 | POST selfies resets check to draft | script | OK |
 | DELETE selfie: unknown 404, ../ 404, other user 404, last photo 400, after develop 400, check re-indexed | script | OK |
 | /check no selfies 400, parallel double check one 409 | script | OK |
-| /check sample / developed 409 | script | OK |
+| /check sample 400 "read-only" / developed 409 | script | OK (sample answer 400 since the read-only sample change; re-checked 11 Dec) |
 | /check tier none (started) 402 | script | OK |
 | /check paid: checkDay counted once; daily cap 40 -> 429 and status restored | script | OK |
 | /check retake refund (paid & free mailbox), refunded flag, override recount | script + check-gate-tests | OK |
@@ -132,7 +132,7 @@ Counts: ~95 inventory items checked; findings: 0 high, 0 medium, 7 low (6 bug, 1
 | B-N26 | Reshoot and other derived shoot names are whole-character and cleaned (no lone surrogate). Fixed 12 Nov. |
 | B-N27 | Photo viewer at 844x390, 780x360, 640x400: the download button and Prev/Next are reachable without scrolling the panel (B3-5, open). |
 | B-N28 | axe label-content-name-mismatch on the looks page (fixed 12 Nov). |
-| B-N29 | Photo-check and button row at 641-720 px: no three-and-one wrap (B3-6, open, cosmetic). |
+| B-N29 | Photo-check and button row at 641-720 px: no three-and-one wrap (B3-6). Since 9 Dec the check page has a quiet tools row and the pinned next step, so no such row; the results download row wraps 1+2 at 641-720, which is fine (11 Dec). |
 | B-N30 | Team shoot's team name and shoot names with invisible characters are cleaned in the list and the shoot page. |
 
 ## Added at the nightly re-check, 21 Nov
@@ -159,3 +159,28 @@ All rows above (inventory and B-N1 to B-N30) were re-checked on 21 Nov: pass or 
 - **B21-1** (low-medium, fixed 21 Nov): on a partly graded shoot the scoreboard's "Avg. likeness" counted each ungraded frame as 0 (3 graded frames averaging 8.7 showed 6.5). Now only graded frames count. Test: hardening-tests.
 - **B21-2** (low, open, test gap): the 15-second retry guard (429 retry_soon) behaves correctly but no suite asserts it. Add a step to reshoot-tests or check-gate-tests (store edit to status "error", resume twice).
 
+## Added at the nightly re-check, 11 Dec
+Every row above was re-checked on 11 Dec against the 9 Dec paid-screen changes: pass or known (B2-6, B2-7, B3-3, B3-5, B-N13, B-N19 decision, B-N21, B-N25/B-N32 test gap, B-N37, B-N38 unverified; HEIC upload not checkable here). B-N27 changed: the cut-off download is now in the viewer's pinned phone bar (Prev/Next on screen).
+
+**Found 11 Dec:**
+- **B1211-1** (medium-low, fixed 11 Dec): a click or tap on a control partly under the pinned bottom bar (Re-check photos, a photo's remove button) was lost: the keyboard-focus scroll also ran for pointer focus, moving the page between press and release. Now keyboard focus only. Test: paid-screens-tests.
+- **B1211-2** (low, fixed 11 Dec): the "All N ZIP" button's spoken name didn't start with its visible words (axe label-content-name-mismatch). Test: paid-screens-tests.
+- **B1211-3** (low, fixed 11 Dec): a mostly vertical drag on the viewer photo changed the headshot. Test: paid-screens-tests.
+- **B1211-4** (cosmetic, fixed 11 Dec): the ZIP's file name dropped accented and non-Latin letters ("Zürich" became "z-rich").
+- **B1211-5** (low, fixed 11 Dec, from the change review): a usable set at the 6-photo limit no longer showed the check's tips or "Remove a photo to make room". Test: paid-screens-tests.
+- **B1211-6** (cosmetic, open, owner question): on desktop with 4, 7, 10… shoots the dashed New-shoot card still leaves one empty slot in the last row.
+
+| Item | Check |
+|---|---|
+| B-N39 | "All N" ZIP in each format (portrait, square, both): opens with unzip and Python zipfile; entry count, folders (portraits/, squares/) and bytes match the direct downloads; file name from the shoot name, accented and non-Latin names kept (B1211-4). |
+| B-N40 | ZIP fallbacks: session ended -> sign-in, nothing saved; one photo fails -> separate downloads; iPhone/iPad -> share sheet. |
+| B-N41 | Card downloads and the viewer's pinned bar follow the format after each switch (portrait-only for "both"); none on a locked preview frame; the preview viewer bar shows "Download · $4.50" to /app/buy/keep. |
+| B-N42 | A mouse click and a touch tap on a control partly under the pinned bar reach it and don't scroll; keyboard Tab still scrolls it clear (B1211-1). |
+| B-N43 | axe on the results page at phone and desktop widths after the entry animation, including #dlAll label-in-name (B1211-2). |
+| B-N44 | Viewer swipe: a horizontal swipe changes the headshot; a mostly vertical drag or a pinch doesn't (B1211-3). |
+| B-N45 | Dashboard at 1280 with 1-7 shoots and after "Show more": where the dashed New-shoot card sits; hidden at 900 px and below (B1211-6). |
+| B-N46 | Upload: choosing 7 photos gives the "first 6" toast and the full state (input disabled, "6 of 6 photos added"); a drop on a full area gives a toast; removing one restores it. |
+| B-N47 | Phone step line "Step N of 5 · …" on each step; hidden at 901 px and up; the step list stays readable to screen readers. |
+| B-N48 | "Payment received" banner: shown once, takes focus, gone after leaving and coming back; shown on an empty dashboard too; "still processing" stays a toast. |
+| B-N49 | Check page: no "Add more photos" for a ready set; shown, with tips and "Remove a photo to make room", for a usable set at 6 photos (B1211-5); Delete only in the quiet row. |
+| B-N50 | Developing screen: "Usually ready within 15 minutes"; the email sentence only for a confirmed, non-demo, non-sample account. |

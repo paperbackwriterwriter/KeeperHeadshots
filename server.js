@@ -644,8 +644,17 @@ app.post("/api/account/email", requireUser, async (req, res) => {
   const holder = await users.byEmail(to);
   if (holder && holder.id !== u.id) return res.status(409).json({ error: "Another account already uses that address.", fields: { email: "Another account already uses that address." } });
   if (!mailEnabled()) return res.status(503).json({ error: "Email isn't set up on this site yet. Please contact us." });
-  const sends = await Promise.all([overLimit("emailchangesent", u.id, 5, DAY_MS), overLimit("emailchangeip", req.ip || "unknown", 20, DAY_MS), overLimit("emailchangeto", hashId(`${u.id}:${canonicalEmail(to)}`), 3, DAY_MS), overLimit("emailchangetoall", canonicalEmail(to), 10, DAY_MS)]);
-  if (sends.some(Boolean)) return res.status(429).json(tooMany);
+  // One at a time, narrowest first, stopping at the first refusal: a request
+  // refused by the account's own allowances never counts against the
+  // connection or the mailbox (QA 11 Dec: with all four counted together, one
+  // account could use up a stranger's mailbox allowance with refused tries).
+  const sendLimits = [
+    ["emailchangesent", u.id, 5],
+    ["emailchangeto", hashId(`${u.id}:${canonicalEmail(to)}`), 3],
+    ["emailchangeip", req.ip || "unknown", 20],
+    ["emailchangetoall", canonicalEmail(to), 10],
+  ];
+  for (const [bucket, id, limit] of sendLimits) if (await overLimit(bucket, id, limit, DAY_MS)) return res.status(429).json(tooMany);
   const pending = { email: to, at: new Date().toISOString() };
   const { subject, text, html } = emailChangeCodeEmail({ name: u.name, code: emailChangeCode(u.id, pending), link: `${appOrigin(req)}/app/account` });
   try {

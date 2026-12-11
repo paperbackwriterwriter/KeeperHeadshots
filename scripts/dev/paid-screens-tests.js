@@ -132,7 +132,36 @@ try {
       return el.getBoundingClientRect().bottom > document.querySelector(".develop-bar").getBoundingClientRect().top + 1;
     });
     assert.equal(covered, false, "the focused control is under the pinned bar");
+    // A tap on a control half under the bar isn't moved away from the finger
+    // between press and release (QA 11 Dec: the click landed on the page).
+    const spot = await page.evaluate(() => {
+      document.activeElement?.blur();
+      const bar = document.querySelector(".develop-bar");
+      const el = document.querySelector("#recheck");
+      scrollTo({ top: scrollY + el.getBoundingClientRect().top - bar.getBoundingClientRect().top + el.offsetHeight / 2, behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      window.__clicked = null;
+      document.addEventListener("click", (e) => (window.__clicked = e.target.closest("button")?.id || e.target.tagName), { capture: true, once: true });
+      return { x: r.left + r.width / 2, y: r.top + 3, scroll: scrollY };
+    });
+    await page.evaluate(() => document.querySelector("#recheck").addEventListener("click", (e) => e.stopImmediatePropagation(), { capture: true, once: true }));
+    await page.touchscreen.tap(spot.x, spot.y);
+    assert.equal(await page.evaluate(() => window.__clicked), "recheck", "the tap reaches Re-check photos");
+    assert.equal(await page.evaluate(() => scrollY), spot.scroll, "a tap doesn't scroll the page");
     pass("photo check on a phone: the next step pinned in view, Delete away from it, no Add more for a ready set, nothing focused under the bar");
+    // A usable (not ready) set at the 6-photo limit still shows the check's
+    // tips and how to make room (QA 11 Dec: the panel was hidden at 6).
+    await page.route(/\/api\/shoots\/[^/?]+$/, async (route) => {
+      const res = await route.fetch();
+      const data = await res.json();
+      if (data.shoot?.check) Object.assign(data.shoot.check, { verdict: "usable", tips: ["Add one photo in daylight, facing a window."] });
+      await route.fulfill({ response: res, json: data });
+    });
+    await page.reload();
+    await page.locator("#toLooks").waitFor({ timeout: 60000 });
+    assert.equal(await page.locator("#addMoreTitle").count(), 1, "Add more photos panel for a usable set");
+    assert.match(await page.locator("#addMore").innerText(), /facing a window[\s\S]*Remove a photo to make room/);
+    pass("photo check: a usable set at the 6-photo limit keeps the tips and says how to make room");
     await context.close();
   }
   {
@@ -158,6 +187,7 @@ try {
     assert.match(await page.locator("#dlBest").innerText(), /Download (best|your) pick\s+portrait \+ square|Download (best|your) pick\s+(3:4 portrait|1:1 square)/);
     assert.match(await page.locator('#dlRow a[href*="size=linkedin"]').innerText(), /LinkedIn photo/);
     assert.match(await page.locator("#dlAll").innerText(), /All \d+\s+ZIP/);
+    assert.match(await page.getAttribute("#dlAll", "aria-label"), /^All \d+ ZIP: /, "the spoken name starts with the visible words");
     assert.deepEqual(await page.locator("[data-filter]").evaluateAll((b) => b.map((x) => x.firstChild.textContent.trim())), ["All", "Top", "Good", "Weaker"]);
     assert.ok((await page.locator(".proof .proof-dl").count()) > 0, "a download on each card");
     // The cards' downloads follow the chosen shape.
@@ -182,6 +212,14 @@ try {
     assert.ok(await inView(page, ".lb-quick a[download], .lb-quick [data-keep]"), "the viewer's download is on screen");
     const frameText = () => page.locator(".lb-side .eyebrow").innerText();
     const before = await frameText();
+    // A mostly vertical drag scrolls; it doesn't change the headshot.
+    await page.evaluate(() => {
+      const img = document.querySelector(".lb-img");
+      const touch = (x, y) => new Touch({ identifier: 1, target: img, clientX: x, clientY: y });
+      img.dispatchEvent(new TouchEvent("touchstart", { touches: [touch(200, 500)], changedTouches: [touch(200, 500)], bubbles: true }));
+      img.dispatchEvent(new TouchEvent("touchend", { touches: [], changedTouches: [touch(140, 280)], bubbles: true }));
+    });
+    assert.equal(await frameText(), before, "a vertical drag keeps the same headshot");
     await page.evaluate(() => {
       const img = document.querySelector(".lb-img");
       const touch = (x) => new Touch({ identifier: 1, target: img, clientX: x, clientY: 300 });

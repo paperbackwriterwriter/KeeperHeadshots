@@ -178,7 +178,9 @@ try {
     const pest = await person();
     const target = `target${owner.tag}@example.com`;
     for (let i = 0; i < 3; i++) assert.equal((await post(pest.cookie, "/api/account/email", { email: target, password: "password123" })).status, 200);
-    assert.equal((await post(pest.cookie, "/api/account/email", { email: target, password: "password123" })).status, 429, "3 codes a day from one account to one mailbox");
+    // Refused tries don't count against the mailbox either (QA 11 Dec: 10
+    // refused tries used to use up its whole day's allowance).
+    for (let i = 0; i < 10; i++) assert.equal((await post(pest.cookie, "/api/account/email", { email: target, password: "password123" })).status, 429, "3 codes a day from one account to one mailbox");
     assert.equal((await post(owner.cookie, "/api/account/email", { email: target, password: "password123" })).status, 200, "the mailbox's owner can still ask");
     pass("codes sent to a mailbox from someone else's account don't block it");
   }
@@ -280,6 +282,11 @@ try {
       await page.fill("#changeCode", "12345");
       await page.click("#confirmEmailCode");
       assert.match(await page.locator("#err-changeCode").innerText(), /6-digit/);
+      // The error is announced with the field's own note, which stays linked
+      // once the error clears (QA 11 Dec).
+      assert.equal(await page.getAttribute("#changeCode", "aria-describedby"), "err-changeCode emailCodeNote");
+      await page.type("#changeCode", "9");
+      assert.equal(await page.getAttribute("#changeCode", "aria-describedby"), "emailCodeNote");
       await page.fill("#changeCode", await codeFrom(`ui${tag}@gmail.com`));
       await page.click("#confirmEmailCode");
       await page.waitForFunction((to) => document.getElementById("emailText")?.textContent === to, `ui${tag}@gmail.com`);

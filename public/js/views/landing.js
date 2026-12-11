@@ -679,7 +679,7 @@ function reviewPreview() {
   return html`<div class="panel light-island" style="background:var(--paper-100);color:var(--ink-950);padding:20px;border-radius:24px;box-shadow:var(--shadow-3)">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:12px">
       <span class="eyebrow"><span class="dot"></span>Retoucher's verdict</span>
-      <span class="badge badge-success">${icon("check")} 2 keepers</span>
+      <span class="badge badge-success">${icon("check")} 2 top-rated</span>
     </div>
     <div class="rv-grid">
       <div class="print" style="position:relative;padding:8px 8px 0">

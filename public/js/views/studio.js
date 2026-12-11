@@ -544,7 +544,7 @@ export async function renderStudio(ctx, id) {
       </div>
 
       ${retake ? retakePanel(s, c) : ""}
-      ${retake || c.verdict === "ready" || s.selfies.length >= MAX_SELFIES ? "" : html`<div style="margin-top:24px">${addPhotosPanel(s, c.tips || [])}</div>`}
+      ${retake || c.verdict === "ready" ? "" : html`<div style="margin-top:24px">${addPhotosPanel(s, c.tips || [])}</div>`}
 
       <p class="disclaimer" style="margin-top:24px">${icon("info")} Scores are AI estimates of how well each photo will work as a reference — not a judgment of how you look.</p>
       <div class="check-tools"><button class="btn btn-ghost btn-sm" id="recheck">${icon("refresh-cw")} Re-check photos</button><button class="btn btn-ghost btn-sm" id="delete">${icon("trash-2")} Delete shoot</button></div>
@@ -1155,13 +1155,13 @@ export async function renderStudio(ctx, id) {
       $("#dlRow").innerHTML = html`<div class="dl-buttons">
         ${best ? html`<button class="btn btn-flash btn-lg" id="dlBest">${icon("download")} Download ${isMine ? "your pick" : "best pick"} <span class="dl-what">${fmt === "both" ? "portrait + square" : fmt === "square" ? "1:1 square" : "3:4 portrait"}</span></button>` : ""}
         ${best && !locked ? html`<a class="btn btn-ghost btn-lg" href="${sizeMedia(best.file, "linkedin")}" download>${icon("briefcase")} LinkedIn photo</a>` : ""}
-        ${locked ? "" : html`<button class="btn btn-ghost btn-lg" id="dlAll" aria-label="Download all ${plural(n, "headshot")}, ${what}, in one ZIP file">${icon("download")} All ${n} <span class="dl-what">ZIP</span></button>`}
+        ${locked ? "" : html`<button class="btn btn-ghost btn-lg" id="dlAll" aria-label="All ${n} ZIP: download all ${plural(n, "headshot")}, ${what}, in one ZIP file">${icon("download")} All ${n} <span class="dl-what">ZIP</span></button>`}
       </div>
       ${locked || s.sample ? "" : html`<p class="small dl-more"><a class="link" href="#upgrade">More looks or another shoot</a></p>`}`.v;
       $("#dlBest")?.addEventListener("click", () => downloadAll(formatHrefs(best.file, fmt)));
       $("#dlAll")?.addEventListener("click", async (e) => {
         const restore = busy(e.currentTarget, "Downloading…");
-        const zipName = `${String(s.name || "headshots").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "headshots"}-keeper-headshots.zip`;
+        const zipName = `${String(s.name || "headshots").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "headshots"}-keeper-headshots.zip`;
         const saved = await downloadZip(zipItems(ordered, fmt), zipName);
         restore();
         if (saved) toast(`${plural(n, "headshot")} downloaded ${what}.`, "success");
@@ -1290,13 +1290,15 @@ export async function renderStudio(ctx, id) {
     });
     lb.addEventListener("click", (e) => e.target === lb && lb.close());
     // Swipe left or right on the photo for the next or previous one.
-    let touchX = null;
-    lb.addEventListener("touchstart", (e) => (touchX = e.target.closest(".lb-img") && e.touches.length === 1 ? e.touches[0].clientX : null), { passive: true });
+    // A mostly vertical drag is a scroll, not a swipe (QA 11 Dec).
+    let touch = null;
+    lb.addEventListener("touchstart", (e) => (touch = e.target.closest(".lb-img") && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null), { passive: true });
     lb.addEventListener("touchend", (e) => {
-      if (touchX === null || ordered.length < 2) return;
-      const dx = e.changedTouches[0].clientX - touchX;
-      touchX = null;
-      if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
+      if (touch === null || ordered.length < 2) return;
+      const dx = e.changedTouches[0].clientX - touch.x;
+      const dy = e.changedTouches[0].clientY - touch.y;
+      touch = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx < 0 ? 1 : -1);
     });
     $("#main").addEventListener("click", (e) => {
       const b = e.target.closest("[data-open]");
