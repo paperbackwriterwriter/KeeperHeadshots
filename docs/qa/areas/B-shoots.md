@@ -128,9 +128,9 @@ Counts: ~95 inventory items checked; findings: 0 high, 0 medium, 7 low (6 bug, 1
 | B-N22 | A dead review worker is re-claimed within about 5 minutes (today: after the 6-minute sweep, with "Grading timed out" though frames are fine; B3-3). |
 | B-N23 | /more-looks killed between taking the paid look and adding the looks returns the credit or completes (B3-2; done 16 Nov: u.addingLooks record, settled by the user's next request after 6 min; interrupted-take-tests). |
 | B-N24 | /check killed mid-run returns the free check (B3-4; done 16 Nov: u.checking record and mailbox holds; interrupted-take-tests). |
-| B-N25 | Free retry within 15 s of the last: 429 retry_soon asserted in a suite with a fast-failing mock. |
+| B-N25 | Free retry within 15 s of the last: 429 retry_soon asserted in a suite (done 11 Dec: reshoot-tests section 12). |
 | B-N26 | Reshoot and other derived shoot names are whole-character and cleaned (no lone surrogate). Fixed 12 Nov. |
-| B-N27 | Photo viewer at 844x390, 780x360, 640x400: the download button and Prev/Next are reachable without scrolling the panel (B3-5, open). |
+| B-N27 | Photo viewer at 844x390, 780x360, 640x400: the download button and Prev/Next are reachable without scrolling the panel (B3-5: settled by the 9 Dec pinned bar, checked 11 Dec on a real shoot; paid-screens-tests). |
 | B-N28 | axe label-content-name-mismatch on the looks page (fixed 12 Nov). |
 | B-N29 | Photo-check and button row at 641-720 px: no three-and-one wrap (B3-6). Since 9 Dec the check page has a quiet tools row and the pinned next step, so no such row; the results download row wraps 1+2 at 641-720, which is fine (11 Dec). |
 | B-N30 | Team shoot's team name and shoot names with invisible characters are cleaned in the list and the shoot page. |
@@ -140,7 +140,7 @@ All rows above (inventory and B-N1 to B-N30) were re-checked on 21 Nov: pass or 
 | Item | Check |
 |---|---|
 | B-N31 | Partial grading: "Avg. likeness" uses only graded frames (B21-1, fixed 21 Nov); sort order and filters likewise (sorting an ungraded frame last is fine). |
-| B-N32 | A suite asserts /resume within 15 s -> 429 retry_soon, not counted; a double click counts once (B21-2, open). |
+| B-N32 | A suite asserts /resume within 15 s -> 429 retry_soon, not counted; a double click counts once (B21-2, done 11 Dec: reshoot-tests section 12). |
 | B-N33 | /check during an AI outage: checkDay back to 0 and no u.checking record left (extends B-N10). |
 | B-N34 | Keep-plus on a legacy preview: extra looks develop, all frames regraded, resumes reset; square and every size 200; a selfie's size 404; a stranger 404. |
 | B-N35 | Retry grading after the stale-review sweep ("Grading timed out") doesn't use a regrade. |
@@ -157,7 +157,7 @@ All rows above (inventory and B-N1 to B-N30) were re-checked on 21 Nov: pass or 
 
 **Found 21 Nov:**
 - **B21-1** (low-medium, fixed 21 Nov): on a partly graded shoot the scoreboard's "Avg. likeness" counted each ungraded frame as 0 (3 graded frames averaging 8.7 showed 6.5). Now only graded frames count. Test: hardening-tests.
-- **B21-2** (low, open, test gap): the 15-second retry guard (429 retry_soon) behaves correctly but no suite asserts it. Add a step to reshoot-tests or check-gate-tests (store edit to status "error", resume twice).
+- **B21-2** (low, test gap, done 11 Dec in reshoot-tests section 12): the 15-second retry guard (429 retry_soon) behaves correctly but no suite asserts it. Add a step to reshoot-tests or check-gate-tests (store edit to status "error", resume twice).
 
 ## Added at the nightly re-check, 11 Dec
 Every row above was re-checked on 11 Dec against the 9 Dec paid-screen changes: pass or known (B2-6, B2-7, B3-3, B3-5, B-N13, B-N19 decision, B-N21, B-N25/B-N32 test gap, B-N37, B-N38 unverified; HEIC upload not checkable here). B-N27 changed: the cut-off download is now in the viewer's pinned phone bar (Prev/Next on screen).
@@ -168,7 +168,7 @@ Every row above was re-checked on 11 Dec against the 9 Dec paid-screen changes: 
 - **B1211-3** (low, fixed 11 Dec): a mostly vertical drag on the viewer photo changed the headshot. Test: paid-screens-tests.
 - **B1211-4** (cosmetic, fixed 11 Dec): the ZIP's file name dropped accented and non-Latin letters ("Zürich" became "z-rich").
 - **B1211-5** (low, fixed 11 Dec, from the change review): a usable set at the 6-photo limit no longer showed the check's tips or "Remove a photo to make room". Test: paid-screens-tests.
-- **B1211-6** (cosmetic, open, owner question): on desktop with 4, 7, 10… shoots the dashed New-shoot card still leaves one empty slot in the last row.
+- **B1211-6** (cosmetic, fixed 11 Dec at the owner's request): on desktop with 4, 7, 10… shoots the dashed New-shoot card left one empty slot in the last row; it now spans both. Test: paid-screens-tests.
 
 | Item | Check |
 |---|---|

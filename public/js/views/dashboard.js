@@ -278,7 +278,10 @@ export async function renderDashboard({ root, navigate }) {
   const fill = (n) => {
     grid.querySelector(".new-card")?.remove();
     grid.classList.toggle("shoots-few", n < 3);
-    if (n === 1 || (n >= 3 && n % 3 !== 0)) grid.insertAdjacentHTML("beforeend", html`<a class="new-card" href="/app/new" data-link><div><span class="plus">${icon("plus")}</span><p class="h-4" style="margin-top:12px;color:var(--text)">New shoot</p><p class="small">New looks, new photos</p></div></a>`.v);
+    // (After the big first card and the two beside it, cards go three to a
+    // row: one card left alone gets the dashed card across both other
+    // spaces; owner, 11 Dec.)
+    if (n === 1 || (n >= 3 && n % 3 !== 0)) grid.insertAdjacentHTML("beforeend", html`<a class="new-card${n >= 3 && n % 3 === 1 ? " new-card-wide" : ""}" href="/app/new" data-link><div><span class="plus">${icon("plus")}</span><p class="h-4" style="margin-top:12px;color:var(--text)">New shoot</p><p class="small">New looks, new photos</p></div></a>`.v);
   };
   grid.innerHTML = html`${cards(data.shoots)}`.v;
   fill(data.shoots.length);

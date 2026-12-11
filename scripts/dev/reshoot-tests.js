@@ -366,6 +366,32 @@ const mine = async (f) => (await f("/api/showcase/mine")).j?.entry || null;
   ok("…and from a team member's reshoot, when the admin's package is refunded in full", shared && !!before && !(await mine(mem)), `${shared} ${!!before}`);
 }
 
+// 12. Free retries: a double click counts once, and a retry within 15 s of
+// the last is refused (429 retry_soon) without being counted (B21-2).
+{
+  const g = await account(`retrysoon${t}@x.com`);
+  const co = (await g("/api/billing/checkout", { method: "POST", body: JSON.stringify({ packageId: "starter" }) })).j;
+  const psid = new URL(co.url).pathname.split("/").pop();
+  await fetch(`${M}/mock-pay/${psid}`, { redirect: "manual" });
+  await g("/api/billing/confirm", { method: "POST", body: JSON.stringify({ sessionId: psid }) });
+  const sid = (await g("/api/shoots", { method: "POST", body: "{}" })).j.shoot.id;
+  await develop(g, sid);
+  holdBack(await settle(g, sid), 2);
+  const both = await Promise.all([1, 2].map(() => g(`/api/shoots/${sid}/resume`, { method: "POST", body: "{}" })));
+  const codes = both.map((r) => `${r.status}${r.j?.code ? ` ${r.j.code}` : ""}`).sort();
+  const metaFile = `${DATA}/shoots/${sid}.json`;
+  const meta = () => JSON.parse(fs.readFileSync(metaFile, "utf8"));
+  ok("a double click on Retry starts one retry and counts once", codes.join() === "202,429 retry_soon" && meta().resumes === 1, `${codes} resumes ${meta().resumes}`);
+  holdBack(await settle(g, sid), 2);
+  fs.writeFileSync(metaFile, JSON.stringify({ ...meta(), resumeStartedAt: new Date().toISOString() }));
+  const soon = await g(`/api/shoots/${sid}/resume`, { method: "POST", body: "{}" });
+  ok("a retry within 15 s of the last is refused and not counted", soon.status === 429 && soon.j?.code === "retry_soon" && meta().resumes === 1, `${soon.status} ${soon.j?.code} resumes ${meta().resumes}`);
+  fs.writeFileSync(metaFile, JSON.stringify({ ...meta(), resumeStartedAt: new Date(Date.now() - 20_000).toISOString() }));
+  const later = await g(`/api/shoots/${sid}/resume`, { method: "POST", body: "{}" });
+  ok("…and allowed once 15 s have passed, counted as the second", later.status === 202 && meta().resumes === 2, `${later.status} resumes ${meta().resumes}`);
+  await settle(g, sid);
+}
+
 const failed = results.filter((x) => !x).length;
 console.log(`${results.length - failed}/${results.length} passed`);
 process.exit(failed ? 1 : 0);

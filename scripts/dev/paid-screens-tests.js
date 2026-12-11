@@ -228,6 +228,22 @@ try {
     });
     assert.notEqual(await frameText(), before, "a swipe left shows the next headshot");
     pass("viewer on a phone: the download pinned at the bottom, swipe for the next");
+    // A phone held sideways: Prev, the download and Next stay on screen
+    // (B3-5: settled by the 9 Dec pinned bar; checked 11 Dec).
+    for (const [width, height] of [[844, 390], [780, 360], [640, 400]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(BASE + shootHref);
+      await page.locator("[data-open]").first().click();
+      await page.locator(".lb-quick").waitFor();
+      await page.waitForTimeout(400);
+      const r = await page.evaluate(() => {
+        const q = document.querySelector(".lb-quick").getBoundingClientRect();
+        return { top: q.top, bottom: q.bottom, h: innerHeight, shown: q.height > 0 };
+      });
+      assert.ok(r.shown && r.top >= 0 && r.bottom <= r.h, `${width}x${height}: the viewer's buttons end at ${r.bottom} of ${r.h}`);
+      assert.ok(await inView(page, ".lb-quick a[download], .lb-quick [data-keep]"), `${width}x${height}: the download is on screen`);
+    }
+    pass("viewer on a phone held sideways: Prev, the download and Next on screen");
     await context.close();
     // On a desktop the viewer keeps its own buttons, without the phone bar.
     const desk = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -240,6 +256,30 @@ try {
     assert.equal(await dp.locator(".lb-quick").isVisible(), false, "no phone bar on a desktop");
     assert.equal(await dp.locator(".lb-nav").isVisible(), true);
     pass("viewer on a desktop: its own Prev and Next, no phone bar");
+    // The dashboard's last row is always full on a desktop: with 4, 5, 6 or 7
+    // shoots the dashed New-shoot card fills what the cards leave (owner, 11
+    // Dec: with 4 or 7 it left one empty space).
+    for (const n of [4, 5, 6, 7]) {
+      await dp.unroute(/\/api\/shoots$/).catch(() => {});
+      await dp.route(/\/api\/shoots$/, async (route) => {
+        const res = await route.fetch();
+        const data = await res.json();
+        const one = data.shoots[0];
+        data.shoots = Array.from({ length: n }, (_, i) => ({ ...one, id: `${one.id}-${i}` }));
+        data.nextCursor = null;
+        await route.fulfill({ response: res, json: data });
+      });
+      await dp.goto(`${BASE}/app`);
+      await dp.locator(".shoot-card").nth(n - 1).waitFor();
+      const gap = await dp.evaluate(() => {
+        const grid = document.querySelector(".shoots");
+        const items = [...grid.children];
+        const last = items.at(-1).getBoundingClientRect();
+        return Math.round(grid.getBoundingClientRect().right - last.right);
+      });
+      assert.ok(gap <= 1, `${n} shoots: the last row ends ${gap}px short of the grid`);
+    }
+    pass("dashboard on a desktop: the last row is full with 4 to 7 shoots");
     await desk.close();
   }
   {
