@@ -190,3 +190,18 @@ Also found in the review of 0d35078/d0e4bd1 and fixed 27 Nov: two clean-ups of o
 Unverified (still): a non-PlanError storage failure mid-batch of invites fails the whole request (those already made are emailed; resending reports them as "already on the team"); a team-file write that times out but lands during release or accept; a won dispute doesn't bring back invitations a refund withdrew.
 
 30 Nov (review of the 27 Nov owner change, fixed): a refund while a released seat's give-back was still due left the admin a free credit (or withdrew an invitation it didn't need to): due give-backs are now finished first; a cancelled invitation's link stayed readable after a failed give-back; the landed-charge check could misfire with two invites at once (now a short list of charges). Tests in billing-team-refund-tests.
+
+## Added 11 Dec (owner's team-page choices)
+New behaviour from the owner's review of the team screens. Tests: scripts/dev/team-pages-tests.js.
+
+| Item | Check |
+|---|---|
+| D-N97 | "Include me" (POST /api/team/me): the admin takes one team shoot (one credit), with the team's looks; listed as "You" and downloaded with everyone else's; again (or from several tabs at once) returns the same shoot, no second charge; an open self row can't be copied or resent, and accepting it by its link still skips joinedTeam; the admin's account is not marked a team member (joinedTeam unset; /api/shoots backfill skips their own team). |
+| D-N98 | Remind (POST /api/team/invites/:id/remind): only a joined person who hasn't developed (draft, checking, checked), never the admin's own row or an open invitation; to the member's current address; once a minute (remindedAt) and within the 3-a-day email allowance per address; links to the member's shoot; refused (409) for a seat a refund left unpaid and for a member who turned reminders off (the privacy policy says so, 11 Dec). |
+| D-N99 | "Invite again" on an expired row invites the same address (a new charge and link); hidden while that address has a live invitation or seat. |
+| D-N100 | Join page: an accepted invitation opened signed out says "You've already joined" with sign-in (no upload pitch), and sign-in opens the shoot; accepted by another account says so; a cancelled or lapsed link answers 404 with why links end (no team named: the link is deleted). |
+| D-N101 | Sign-up and sign-in from an invitation say "…to join <team>"; sign-up keeps the invited address read-only; back on /join with the matching account the invitation is accepted by itself (sessionStorage flag set only by the join page's buttons). |
+| D-N102 | Team page: looks as pictures that follow the selects; People ordered ready, in progress, waiting, ended; "N of M ready · K waiting to accept"; ready headshots as large pictures; status under the name (no cut-off on phones). |
+| D-N103 | Invitation email: "paid for" once, "Sign in with this address (…) to accept", and the date it ends (America/Chicago). |
+| D-N104 | A member's dashboard with an unfinished team shoot leads with "Your <team> headshot is waiting" (Add your photos / Continue / Develop); New shoot is the quiet button for a member. A finished team shoot's results say which headshot the admin sees. |
+

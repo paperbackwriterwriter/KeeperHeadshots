@@ -244,6 +244,20 @@ export async function renderDashboard({ root, navigate }) {
     root.querySelector("[data-plan-banner]")?.replaceWith(document.createRange().createContextualFragment(banner ? banner.v : ""));
   }
 
+  // A team shoot still waiting for photos or to be developed leads the page
+  // (owner, 11 Dec: a team member's first sight was "New shoot", which leads
+  // to buying). For the admin's own "Include me" shoot too.
+  const waiting = data.shoots.find((s) => s.team && ["draft", "checking", "checked"].includes(s.status));
+  if (waiting) {
+    const go = waiting.status === "checked" ? "Develop my headshots" : waiting.selfieCount ? "Continue my headshot" : "Add your photos";
+    const teamBanner = html`<div class="banner banner-info" data-team-waiting>${icon("users")}<div><b>Your ${waiting.team} headshot is waiting.</b>${waiting.status === "checked" ? "Your photos are checked: one step left." : "It's set to the team's looks, so everyone matches."}</div><a class="btn btn-sm btn-flash" href="/app/shoot/${waiting.id}" data-link>${go} ${icon("arrow-right")}</a></div>`;
+    grid.insertAdjacentHTML("beforebegin", teamBanner.v);
+    // (A member's "Your team has paid" banner says the same thing less usefully.)
+    if (state.user?.plan?.teamMember) root.querySelector("[data-plan-banner]")?.setAttribute("hidden", "");
+    // A member's own next shoot needs a package: that button steps back.
+    if (state.user?.plan?.teamMember) root.querySelector(".page-head > .btn")?.classList.replace("btn-flash", "btn-ghost");
+  }
+
   if (noShoots) {
     grid.outerHTML = emptyDashboard().v;
     // The empty state has its own button for the next step: one is enough.

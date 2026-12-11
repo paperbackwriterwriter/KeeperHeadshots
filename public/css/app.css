@@ -1049,8 +1049,13 @@ body:has(.develop-bar) .toasts { bottom: calc(96px + env(safe-area-inset-bottom)
 .team-form fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--s-3); }
 .team-form legend { font-weight: 600; margin-bottom: var(--s-2); }
 .team-looks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
-.team-look { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); align-items: center; }
-.team-look:has(> button) { grid-template-columns: 1fr 1fr auto; }
+/* Each team look as a picture with its two choices (owner, 11 Dec). */
+.team-look { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--s-3); align-items: center; padding: var(--s-2); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-raised); }
+.team-look:has(> button) { grid-template-columns: 72px minmax(0, 1fr) auto; }
+.team-look-img { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; object-position: 50% 18%; }
+.team-look-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); min-width: 0; }
+.team-look-name { grid-column: 1 / -1; font-size: var(--fs-sm); }
+@media (max-width: 520px) { .team-look-fields { grid-template-columns: minmax(0, 1fr); } .team-look { align-items: start; } }
 .team-invite { display: grid; gap: var(--s-3); }
 .team-invite-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
 .team-invite-form { display: grid; grid-template-columns: 1fr auto; gap: var(--s-2); align-items: start; }
@@ -1069,10 +1074,28 @@ body:has(.develop-bar) .toasts { bottom: calc(96px + env(safe-area-inset-bottom)
   .tm-actions .btn { justify-content: center; padding-inline: 6px; }
 }
 .tm-actions:empty { display: none; }
+/* The status under the name, whole, rather than beside it (owner, 11 Dec:
+   names were cut to "Marco B…" on phones). */
+.tm-who .tm-badge { justify-self: start; margin-top: 4px; white-space: normal; overflow: visible; text-overflow: clip; }
+.tm-who > div > b, .tm-who > div > .small { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+@media (min-width: 641px) { .tm-actions { grid-column: 2; justify-self: end; } }
+.team-member.is-ended { background: transparent; border-style: dashed; }
+.team-summary { margin-top: 4px; }
+.team-ready { list-style: none; margin: var(--s-4) 0 var(--s-2); padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s-3); }
+.team-ready li { display: grid; gap: 6px; min-width: 0; }
+.team-ready img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--r-md); background: var(--surface); }
+.team-ready span { font-size: var(--fs-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-me { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.team-me > svg { flex: none; }
+.team-me .link-btn { font-weight: 600; }
+.team-me .link-btn:disabled { opacity: 0.6; cursor: not-allowed; text-decoration: none; }
 .join-card { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); text-align: center; justify-items: center; overflow-wrap: anywhere; }
 .join-card .banner { text-align: left; width: 100%; }
 .join-card .lede { margin: 0 auto; }
 .join-looks { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.join-look-cards { width: 100%; padding: 0; margin: 0; grid-template-columns: repeat(auto-fit, minmax(104px, 140px)); justify-content: center; text-align: left; }
+.join-look-cards .look-card { cursor: default; }
+.join-look-cards .look-card:hover { transform: none; border-color: var(--border); }
 @media (max-width: 560px) {
   .team-look { grid-template-columns: 1fr auto; }
   .team-look:not(:has(> button)) { grid-template-columns: minmax(0, 1fr); }

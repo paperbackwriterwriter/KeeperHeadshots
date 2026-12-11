@@ -618,6 +618,8 @@ function loadAnalytics() {
   if (join) {
     try {
       sessionStorage.setItem("ahg-join", join[1]);
+      // (A flag to accept by itself belongs to the link that set it.)
+      if (sessionStorage.getItem("ahg-join-auto") !== join[1]) sessionStorage.removeItem("ahg-join-auto");
     } catch {
       state.joinToken = join[1];
     }

@@ -206,7 +206,7 @@ try {
     assert.equal((await focused(jp)).tag, "H1");
     await jp.unroute("**/api/join/**");
     await jp.goto(`${BASE}/join/inv_zz_no_such_token`);
-    await jp.locator("main h1").filter({ hasText: "This invitation doesn't work." }).waitFor();
+    await jp.locator("main h1").filter({ hasText: "This invitation link no longer works." }).waitFor();
     assert.equal(await jp.locator("#joinRetry").count(), 0);
     await axe(jp, "/join with a bad link");
     await jp.context().close();

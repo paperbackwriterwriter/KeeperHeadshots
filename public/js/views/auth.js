@@ -25,6 +25,13 @@ export function renderAuth({ root, navigate }, mode) {
   const dest = next || (isUp ? "/app/new" : "/app");
   // A team invitation links here with the invited address filled in.
   const prefill = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(params.get("email") || "") ? params.get("email") : "";
+  // On the way to join a team (views/join.js): say so, and keep the invited
+  // address on sign-up (owner, 11 Dec).
+  let joinTeam = null;
+  try {
+    joinTeam = next === "/join" ? sessionStorage.getItem("ahg-join-team") : null;
+  } catch {}
+  const joinLock = isUp && !!joinTeam && !!prefill;
   const showGoogle = state.google && !IN_APP.test(navigator.userAgent);
   const googleError = GOOGLE_ERRORS[params.get("google")];
   if (params.has("google")) {
@@ -43,8 +50,8 @@ export function renderAuth({ root, navigate }, mode) {
     <div class="auth-form-wrap">
       <a class="logo" href="/" data-link>${logoMark()}${wordmark()}</a>
       <div class="auth-form view-enter">
-        <p class="eyebrow"><span class="dot"></span>${isUp ? "Step 1 of 3" : "Welcome back"}</p>
-        <h1 class="display h-2">${isUp ? "Create your account" : "Sign in to your studio"}</h1>
+        <p class="eyebrow"><span class="dot"></span>${joinTeam ? "Team invitation" : isUp ? "Step 1 of 3" : "Welcome back"}</p>
+        <h1 class="display h-2">${joinTeam ? (isUp ? `Create your account to join ${joinTeam}` : `Sign in to join ${joinTeam}`) : isUp ? "Create your account" : "Sign in to your studio"}</h1>
         <p class="muted">${isUp ? (dest.startsWith("/join") ? "Your shoots, photo checks and proofs are saved here." : `Then ${dest.startsWith("/app/buy/") ? "check out" : "choose a package"} and upload a few selfies. Your first package is covered by our money-back guarantee.`) : "Pick up where you left off — your proofs are waiting."}</p>
         ${chosen
           ? html`<div class="auth-pkg" id="chosenPackage"><div><b>${chosen.name} package</b><div class="muted">${chosen.shoots} shoots · ${chosen.features[1].toLowerCase()}</div></div><div class="auth-pkg-price"><b>${wasPrice(chosen)} ${usd(chosen.price)}</b><span class="muted">one-time</span></div></div>
@@ -59,7 +66,7 @@ export function renderAuth({ root, navigate }, mode) {
           ${isUp
             ? html`<div class="field"><label for="name">Full name</label><input class="input" id="name" name="name" autocomplete="name" placeholder="Maya Okafor" required /><span class="field-error" id="err-name" hidden></span></div>`
             : ""}
-          <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@company.com" value="${prefill}" required /><span class="field-error" id="err-email" hidden></span><span class="field-hint email-hint" id="emailHint" role="status" hidden></span></div>
+          <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@company.com" value="${prefill}" required ${joinLock ? raw('readonly aria-describedby="joinEmailNote" data-note="joinEmailNote"') : ""} />${joinLock ? html`<span class="field-hint" id="joinEmailNote">The address your invitation was sent to.</span>` : ""}<span class="field-error" id="err-email" hidden></span><span class="field-hint email-hint" id="emailHint" role="status" hidden></span></div>
           <div class="field">
             ${isUp
               ? html`<label for="password">Password</label>`
@@ -112,11 +119,13 @@ export function renderAuth({ root, navigate }, mode) {
         el.innerHTML = `${icon("circle-alert").v}${fields[key].replace(/</g, "&lt;")}`;
         el.hidden = false;
         input.setAttribute("aria-invalid", "true");
-        input.setAttribute("aria-describedby", el.id);
+        input.setAttribute("aria-describedby", [el.id, input.dataset.note].filter(Boolean).join(" "));
       } else {
         el.hidden = true;
         input.removeAttribute("aria-invalid");
-        input.removeAttribute("aria-describedby");
+        // (The invited address's note stays: views/join.js.)
+        if (input.dataset.note) input.setAttribute("aria-describedby", input.dataset.note);
+        else input.removeAttribute("aria-describedby");
       }
     });
   };

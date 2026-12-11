@@ -1,6 +1,7 @@
 import { $, $$, html, raw, icon, api, state, toast, busy, media, squareMedia, sizeMedia } from "../core.js";
 import { BACKDROPS, OUTFITS, MAX_LOOKS, PACKAGES } from "../shared/catalog.js";
 import { downloadAll } from "./format.js";
+import { portraitDataURL } from "../shared/portrait.js";
 import { planBanner, confirmOnReturn } from "./dashboard.js";
 
 // /app/team: a team admin sets the team's look, invites colleagues by email
@@ -22,7 +23,7 @@ const shootLabel = (m) => {
   if (m.unpaid) return ["Unpaid since your refund", "badge badge-warn"];
   if (m.shootStatus === "done") return ["Headshots ready", "badge badge-success"];
   if (["generating", "reviewing"].includes(m.shootStatus)) return ["Developing", "badge badge-warn"];
-  if (m.shootStatus === "checked" || m.shootStatus === "checking") return ["Photos checked", "badge badge-info"];
+  if (m.shootStatus === "checked" || m.shootStatus === "checking") return ["Photos checked · needs to develop", "badge badge-info"];
   return [m.selfies ? `Uploading (${m.selfies} photo${m.selfies === 1 ? "" : "s"})` : "Joined, no photos yet", "badge badge-info"];
 };
 // What a refund did to the team (lib/teams.js teamStatus): invitations it
@@ -44,6 +45,15 @@ function refundNote(t) {
     ${withdrawn.length ? html`${one(withdrawn) ? "The invitation" : `${withdrawn.length} invitations`} to ${who(withdrawn)} ${one(withdrawn) ? "was" : "were"} withdrawn: ${one(withdrawn) ? "its shoot" : "their shoots"} went toward the refund, and ${one(withdrawn) ? "the link no longer works" : "the links no longer work"}.` : ""}
     ${unpaid.length ? html`${who(unpaid)} ${one(unpaid) ? "has" : "have"} joined but can't develop ${one(unpaid) ? "their headshots" : "headshots"} now: the refund took back the ${one(unpaid) ? "shoot" : "shoots"} that paid for ${one(unpaid) ? "their seat" : "their seats"}. Buying a package pays for ${one(unpaid) ? "it" : "them"} again.` : ""}</div></div>`;
 }
+// The People list, most useful first (owner, 11 Dec): ready, in progress,
+// waiting to accept, then ended.
+const ENDED = ["returned", "deleted", "account_deleted", "expired", "withdrawn"];
+const rank = (m) => (m.pick ? 0 : m.status === "joined" ? 1 : m.status === "invited" ? 2 : 3);
+const ordered = (list) => list.map((m, i) => [m, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([m]) => m);
+// A joined person who hasn't developed yet can be reminded (server.js
+// /remind): no photos, some, or checked.
+const remindable = (m) => m.status === "joined" && !m.self && !m.unpaid && ["draft", "checking", "checked", undefined, null].includes(m.shootStatus) && !m.pick;
+const lookPreview = (l) => portraitDataURL("look-" + l.backdrop + l.outfit, { backdrop: l.backdrop, outfit: l.outfit, skin: 2, hair: "short", hairTone: 1 });
 const lookLabel = (l) => `${BACKDROPS.find((b) => b.id === l.backdrop)?.name || l.backdrop} · ${OUTFITS.find((o) => o.id === l.outfit)?.name || l.outfit}`;
 
 export async function renderTeamAdmin({ root, navigate }) {
@@ -121,13 +131,19 @@ export async function renderTeamAdmin({ root, navigate }) {
       </form>
     </main>`.v;
     const drawLooks = () => {
+      // Each look as a picture, as members see it, with its backdrop and
+      // outfit below (owner, 11 Dec: two bare lists before).
       $("#looks").innerHTML = html`${looks.map(
         (l, i) => html`<li class="team-look">
-          <label class="sr-only" for="bd-${i}">Backdrop for look ${i + 1}</label>
-          <select class="input" id="bd-${i}" data-i="${i}" data-k="backdrop">${BACKDROPS.map((b) => html`<option value="${b.id}" ${b.id === l.backdrop ? raw("selected") : ""}>${b.name}</option>`)}</select>
-          <label class="sr-only" for="of-${i}">Outfit for look ${i + 1}</label>
-          <select class="input" id="of-${i}" data-i="${i}" data-k="outfit">${OUTFITS.map((o) => html`<option value="${o.id}" ${o.id === l.outfit ? raw("selected") : ""}>${o.name}</option>`)}</select>
-          ${looks.length > 1 ? html`<button type="button" class="btn btn-ghost btn-icon btn-sm" data-remove="${i}" aria-label="Remove look ${i + 1}">${icon("x")}</button>` : ""}
+          <img class="team-look-img" src="${lookPreview(l)}" alt="" data-preview="${i}" />
+          <div class="team-look-fields">
+            <b class="team-look-name">Look ${i + 1}</b>
+            <label class="sr-only" for="bd-${i}">Backdrop for look ${i + 1}</label>
+            <select class="input" id="bd-${i}" data-i="${i}" data-k="backdrop">${BACKDROPS.map((b) => html`<option value="${b.id}" ${b.id === l.backdrop ? raw("selected") : ""}>${b.name}</option>`)}</select>
+            <label class="sr-only" for="of-${i}">Outfit for look ${i + 1}</label>
+            <select class="input" id="of-${i}" data-i="${i}" data-k="outfit">${OUTFITS.map((o) => html`<option value="${o.id}" ${o.id === l.outfit ? raw("selected") : ""}>${o.name}</option>`)}</select>
+          </div>
+          ${looks.length > 1 ? html`<button type="button" class="btn btn-ghost btn-icon btn-sm team-look-remove" data-remove="${i}" aria-label="Remove look ${i + 1}">${icon("x")}</button>` : ""}
         </li>`,
       )}`.v;
       $("#addLook").hidden = looks.length >= MAX_LOOKS;
@@ -136,7 +152,12 @@ export async function renderTeamAdmin({ root, navigate }) {
     drawLooks();
     $("#looks").addEventListener("change", (e) => {
       const el = e.target.closest("[data-k]");
-      if (el) looks[Number(el.dataset.i)][el.dataset.k] = el.value;
+      if (el) {
+        const i = Number(el.dataset.i);
+        looks[i][el.dataset.k] = el.value;
+        const img = $(`[data-preview="${i}"]`);
+        if (img) img.src = lookPreview(looks[i]);
+      }
       if ($("#lookWarn")) keptNote();
     });
     $("#looks").addEventListener("click", (e) => {
@@ -187,6 +208,10 @@ export async function renderTeamAdmin({ root, navigate }) {
     if (!t) return paintSetup(null);
     const credits = state.user.plan?.tier === "owner" ? "unlimited" : String(state.user.plan?.credits || 0);
     const ready = t.members.filter((m) => m.pick);
+    const me = t.members.find((m) => m.self && m.status === "joined" && m.shootId);
+    const people = ordered(shownMembers(t));
+    const live = people.filter((m) => !ENDED.includes(m.status));
+    const liveInbox = new Set(people.filter((m) => m.status === "invited" || m.status === "joined").map((m) => String(m.email || "").toLowerCase()));
     root.innerHTML = html`<main id="main" class="container app-main view-enter team-admin">
       <div class="page-head">
         <div><p class="eyebrow">Team headshots</p><h1 class="display h-1" style="margin-top:8px">${t.name}</h1>
@@ -204,23 +229,35 @@ export async function renderTeamAdmin({ root, navigate }) {
           <textarea class="input" id="emails" rows="2" placeholder="alex@company.com, sam@company.com"></textarea>
           <button class="btn btn-ink" id="sendInvites" ${lockedNow() ? raw("disabled") : ""}>${icon("send")} Send invites</button>
         </form>
+        ${me
+          ? html`<p class="small team-me">${icon("user-round")} You're on the team too. <a class="link" href="/app/shoot/${me.shootId}" data-link>Open my headshot shoot</a></p>`
+          : html`<p class="small team-me">Want your own headshot to match? <button type="button" class="link link-btn" id="includeMe" ${lockedNow() || credits === "0" ? raw("disabled") : ""}>Include me</button> <span class="muted">(uses one shoot)</span></p>`}
         ${credits === "0" ? html`<p class="small">No shoots left to give. <a class="link" href="/app/buy/${PACKAGES[PACKAGES.length - 1].id}?return=team" data-link>Buy ${PACKAGES[PACKAGES.length - 1].name} (${PACKAGES[PACKAGES.length - 1].shoots} shoots)</a> or <a class="link" href="/#pricing">see all packages</a>.</p>` : ""}
       </section>
 
       <section aria-labelledby="membersTitle" style="margin-top:32px">
-        <h2 class="h-3" id="membersTitle">People <span class="mono muted">${shownMembers(t).length}</span></h2>
-        ${shownMembers(t).length
-          ? html`<ul class="team-members">${shownMembers(t).map((m) => {
+        <h2 class="h-3" id="membersTitle">People <span class="mono muted">${live.length}</span></h2>
+        ${live.length ? html`<p class="muted team-summary" id="teamSummary">${ready.length} of ${live.length} ready${people.some((m) => m.status === "invited") ? ` · ${people.filter((m) => m.status === "invited").length} waiting to accept` : ""}</p>` : ""}
+        ${ready.length
+          ? html`<ul class="team-ready" aria-label="Ready headshots">${ready.map((m) => html`<li><img src="${media(m.pick)}" alt="${m.self ? "Your headshot" : `Headshot of ${m.name || m.email}`}" loading="lazy" /><span>${m.self ? "You" : m.name || m.email}</span></li>`)}</ul>`
+          : ""}
+        ${people.length
+          ? html`<ul class="team-members">${people.map((m) => {
               const [label, cls] = shootLabel(m);
-              return html`<li class="team-member">
-                <div class="tm-who">${m.pick ? html`<img src="${media(m.pick)}" alt="" loading="lazy" />` : html`<span class="avatar" aria-hidden="true">${(m.name || m.email)[0].toUpperCase()}</span>`}
-                  <div><b title="${m.name || m.email}">${m.name || m.email}</b>${m.name ? html`<span class="muted small">${m.email}</span>` : ""}</div></div>
-                <span class="${cls}">${label}</span>
+              const who = m.self ? "You" : m.name || m.email;
+              return html`<li class="team-member${ENDED.includes(m.status) ? " is-ended" : ""}">
+                <div class="tm-who">${m.pick ? html`<img src="${media(m.pick)}" alt="" loading="lazy" />` : html`<span class="avatar" aria-hidden="true">${String(m.name || m.email || who)[0].toUpperCase()}</span>`}
+                  <div><b title="${who}">${who}</b>${m.name || m.self ? html`<span class="muted small">${m.email}</span>` : ""}<span class="${cls} tm-badge">${label}</span></div></div>
                 <div class="tm-actions">
                   ${m.pick ? html`<a class="btn btn-ghost btn-sm" href="${media(m.pick, true)}" download>Portrait</a><a class="btn btn-ghost btn-sm" href="${squareMedia(m.pick)}" download>Square</a><a class="btn btn-ghost btn-sm" href="${sizeMedia(m.pick, "linkedin")}" download>LinkedIn</a>` : ""}
-                  ${m.status === "invited"
+                  ${m.self && !m.pick ? html`<a class="btn btn-ghost btn-sm" href="/app/shoot/${m.shootId}" data-link>Open</a>` : ""}
+                  ${remindable(m) && data.email ? html`<button class="btn btn-ghost btn-sm" data-remind="${m.id}">Remind</button>` : ""}
+                  ${m.status === "invited" && !m.self
                     ? html`<button class="btn btn-ghost btn-sm" data-copy="${m.id}">Copy link</button>${data.email ? html`<button class="btn btn-ghost btn-sm" data-resend="${m.id}">Resend</button>` : ""}<button class="btn btn-ghost btn-sm" data-cancel="${m.id}">Cancel</button>`
-                    : ""}
+                    : m.status === "invited"
+                      ? html`<button class="btn btn-ghost btn-sm" data-cancel="${m.id}">Cancel</button>`
+                      : ""}
+                  ${m.status === "expired" && m.email && !liveInbox.has(m.email.toLowerCase()) ? html`<button class="btn btn-ghost btn-sm" data-reinvite="${m.email}">Invite again</button>` : ""}
                 </div>
               </li>`;
             })}</ul>`
@@ -253,6 +290,49 @@ export async function renderTeamAdmin({ root, navigate }) {
         toast(err.message, "error", 7000);
       }
     });
+    $("#includeMe")?.addEventListener("click", async (e) => {
+      const restore = busy(e.currentTarget, "Adding you…");
+      try {
+        const r = await api("/api/team/me", { method: "POST" });
+        state.user = r.user;
+        toast(`You're on ${t.name}. Add a few photos to start.`, "success");
+        navigate(`/app/shoot/${r.shootId}`);
+      } catch (err) {
+        restore();
+        toast(err.message, "error", 7000);
+      }
+    });
+    $$("[data-remind]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        const restore = busy(b, "Sending…");
+        try {
+          await api(`/api/team/invites/${b.dataset.remind}/remind`, { method: "POST" });
+          restore();
+          toast("Reminder sent.", "success");
+        } catch (err) {
+          restore();
+          toast(err.message, "error", 7000);
+        }
+      }),
+    );
+    // An expired invitation: the same address again, as the invite box would.
+    $$("[data-reinvite]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        const restore = busy(b, "Inviting…");
+        try {
+          const r = await api("/api/team/invites", { method: "POST", body: { emails: b.dataset.reinvite } });
+          state.user = r.user;
+          data.team = r.team;
+          const x = r.results[0];
+          paintTeam();
+          if (x?.ok) toast(x.sent ? `Invitation sent to ${x.email} again.` : `Invitation created for ${x.email}; copy the link to send it.`, "success", 6000);
+          else toast(x?.error || "Couldn't invite them again.", "error", 9000);
+        } catch (err) {
+          restore();
+          toast(err.message, "error", 7000);
+        }
+      }),
+    );
     $$("[data-copy]").forEach((b) =>
       b.addEventListener("click", async () => {
         try {

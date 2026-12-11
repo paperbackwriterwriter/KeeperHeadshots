@@ -13,7 +13,7 @@ import * as showcase from "./lib/showcase.js";
 import * as reviews from "./lib/reviews.js";
 import { CONTACT_TO } from "./lib/contact.js";
 import { knownDevice, originDevice, markOrigin, newOriginId, hashPassword, verifyPassword, setSession, clearSession, revokeSession, currentUser, requireUser, publicUser, emailToken, checkEmailToken, emailCode, checkEmailCode, emailVerified, ownsMailbox, resetToken, checkResetToken, resetFingerprint, markReauth, reauthed, clearReauth, emailChangeCode, checkEmailChangeCode, pendingEmailLive } from "./lib/auth.js";
-import { mailEnabled, sendMail, verificationEmail, passwordResetEmail, teamInviteEmail, emailChangeCodeEmail, emailChangedEmail, MAIL_FROM, ADDRESS_LIKE, isEmailAddress } from "./lib/mail.js";
+import { mailEnabled, sendMail, verificationEmail, passwordResetEmail, teamInviteEmail, teamReminderEmail, emailChangeCodeEmail, emailChangedEmail, MAIL_FROM, ADDRESS_LIKE, isEmailAddress } from "./lib/mail.js";
 import { checkHuman, turnstileSiteKey } from "./lib/turnstile.js";
 import * as google from "./lib/google.js";
 import { pageFor, blogIndexPage, blogArticlePage, blogNotFoundPage, blogSitemap, isCanonicalHost } from "./lib/seo.js";
@@ -933,7 +933,8 @@ app.get("/api/shoots", requireUser, async (req, res) => {
   const page = await listShootPage(req.user.id, { cursor: req.query.cursor ?? null, limit: req.query.limit === undefined ? 24 : Number(req.query.limit) });
   // Members who joined a team before accounts recorded it (lib/teams.js
   // accept sets joinedTeam): a team shoot here says they're on one.
-  const teamShoot = !req.user.joinedTeam && page.shoots.find((s) => s.team?.id);
+  // (Not the admin's own "Include me" shoot: they aren't a member.)
+  const teamShoot = !req.user.joinedTeam && page.shoots.find((s) => s.team?.id && s.team.id !== req.user.teamId);
   const user = teamShoot ? await users.update(req.user.id, (u) => (u.joinedTeam ? UNCHANGED : void (u.joinedTeam = teamShoot.team.id))).catch(() => null) : null;
   res.json({ shoots: page.shoots.map(summary), nextCursor: page.nextCursor, ...(user ? { user: publicUser(user) } : {}) });
 });
@@ -1740,7 +1741,9 @@ async function sendInvite(req, team, inv) {
   if (!mailEnabled()) return false;
   if (await inviteMailCapped(team, inv)) return "capped";
   const link = `${appOrigin(req)}/join/${inv.token}`;
-  const { subject, text, html } = teamInviteEmail({ ownerName: accountName(req.user.name), teamName: team.name, link, looks: lookNames(team.looks) });
+  // (The 90 days restart when it's sent: lib/teams.js markSent.)
+  const until = new Date(Date.now() + teams.INVITE_TTL_DAYS * DAY_MS).toISOString();
+  const { subject, text, html } = teamInviteEmail({ ownerName: accountName(req.user.name), teamName: team.name, link, looks: lookNames(team.looks), to: inv.email, until });
   await sendMail({ from: { name: "Keeper Headshots", address: MAIL_FROM }, replyTo: { name: accountName(req.user.name) || "Keeper member", address: req.user.email }, to: inv.email, subject, text, html });
   await teams.markSent(team.id, inv.id);
   return true;
@@ -1797,7 +1800,7 @@ app.post("/api/team/invites/:inviteId/resend", requireUser, async (req, res) => 
   teamAdminOnly(req, res);
   const team = await teams.getTeam(req.user.teamId);
   const inv = team?.invites?.[req.params.inviteId];
-  if (!inv || inv.status !== "invited") return res.status(404).json({ error: "That invite isn't open any more." });
+  if (!inv || inv.status !== "invited" || inv.self) return res.status(404).json({ error: "That invite isn't open any more." });
   // Past its 90 days (the nightly clean-up may not have got to it yet): it
   // lapses now, giving the shoot back, rather than being sent or shared again.
   if (teams.inviteLapsed(inv)) {
@@ -1809,6 +1812,58 @@ app.post("/api/team/invites/:inviteId/resend", requireUser, async (req, res) => 
   if (sent === "capped") return res.status(429).json({ error: `We've emailed ${inv.email} ${INVITE_EMAILS_PER_DAY} times today. Copy the invite link and send it yourself instead.` });
   if (!sent) return res.status(503).json({ error: "Email isn't set up here. Copy the invite link and send it yourself." });
   res.json({ ok: true });
+});
+
+// A nudge to someone who joined but hasn't finished: no photos yet, some, or
+// checked but not developed (owner, 11 Dec). The same email allowance as
+// invitations to that address, and not twice in a minute.
+app.post("/api/team/invites/:inviteId/remind", requireUser, async (req, res) => {
+  teamAdminOnly(req, res);
+  const team = await teams.getTeam(req.user.teamId);
+  const inv = team?.ownerId === req.user.id ? team.invites?.[req.params.inviteId] : null;
+  if (!inv || inv.status !== "joined" || !inv.shootId || inv.forgotten || inv.self) return res.status(404).json({ error: "There's no one to remind there." });
+  const s = await shoots.get(inv.shootId).catch(() => null);
+  if (!s || !["draft", "checking", "checked"].includes(s.status)) return res.status(409).json({ error: "Their headshots are already developing or done." });
+  // A seat a refund left unpaid can't be developed: no "already paid for" nudge.
+  if (inv.charged && (req.user.creditsOwed || 0) > 0 && !(await teams.seatPaid({ team: { ...team, ...(inv.paidBy ? { paidBy: inv.paidBy } : {}) } }).catch(() => true))) return res.status(409).json({ error: "That seat is unpaid since your refund. Buying a package pays for it again." });
+  if (inv.remindedAt && Date.now() - Date.parse(inv.remindedAt) < 60_000) return res.status(429).json({ error: "We just sent one. Give it a minute." });
+  if (!mailEnabled()) return res.status(503).json({ error: "Email isn't set up here." });
+  const member = inv.userId ? await users.byId(inv.userId).catch(() => null) : null;
+  if (member?.remindersOff) return res.status(409).json({ error: "They've turned off reminder emails." });
+  const to = member?.email || inv.email;
+  if (await overLimit("invite-mail", canonicalEmail(to), INVITE_EMAILS_PER_DAY, DAY_MS)) return res.status(429).json({ error: `We've emailed ${to} ${INVITE_EMAILS_PER_DAY} times today. Try again tomorrow.` });
+  const stage = s.status === "checked" ? "checked" : s.selfies.length ? "uploading" : "joined";
+  const { subject, text, html } = teamReminderEmail({ ownerName: accountName(req.user.name), teamName: team.name, link: `${appOrigin(req)}/app/shoot/${s.id}`, stage });
+  await sendMail({ from: { name: "Keeper Headshots", address: MAIL_FROM }, replyTo: { name: accountName(req.user.name) || "Keeper member", address: req.user.email }, to, subject, text, html });
+  await teams.markReminded(team.id, inv.id);
+  res.json({ ok: true });
+});
+
+// "Include me": the admin takes one of the team's shoots for themselves, with
+// the team's looks, listed and downloaded with everyone else's (owner, 11
+// Dec). Uses one shoot, like any invitation; again returns the same shoot.
+app.post("/api/team/me", requireUser, async (req, res) => {
+  teamAdminOnly(req, res);
+  const team = await teams.getTeam(req.user.teamId);
+  if (!team || team.ownerId !== req.user.id) return res.status(400).json({ error: "Set up your team first." });
+  const mine = Object.values(team.invites || {}).find((i) => i.self && i.status === "joined" && i.userId === req.user.id && i.shootId);
+  if (mine) return res.json({ shootId: mine.shootId, user: publicUser(req.user) });
+  // (Invited but not taken: a failed try. It's accepted now.)
+  const open = (t) => Object.values(t?.invites || {}).find((i) => i.self && (i.status === "invited" || (i.status === "joined" && i.userId === req.user.id)));
+  let inv = open(team);
+  if (!inv) {
+    try {
+      inv = (await teams.invite(req.user, req.user.email, { self: true })).invite;
+    } catch (err) {
+      // Another tab included them at the same moment: that one's row is used.
+      if (err.code !== "invite_dup") throw err;
+      inv = open(await teams.getTeam(req.user.teamId));
+      if (!inv) throw err;
+    }
+  }
+  const { shootId } = await teams.accept(req.user, inv.token, { self: true });
+  const user = await users.byId(req.user.id);
+  res.json({ shootId, team: await teams.teamStatus(user), user: publicUser(user) });
 });
 
 // The invite link, for sending it yourself.
@@ -1838,11 +1893,13 @@ app.delete("/api/team/invites/:inviteId", requireUser, async (req, res) => {
 app.get("/api/join/:token", async (req, res) => {
   res.set("Cache-Control", "no-store");
   const found = await teams.readInvite(req.params.token);
-  if (!found) return res.status(404).json({ error: "This invitation isn't valid any more. Ask your team admin for a new one." });
+  // (A cancelled or lapsed invitation's link is deleted, so nothing about the
+  // team is told to whoever holds it: the page just says why links end.)
+  if (!found) return res.status(404).json({ error: "It may have been cancelled, or it expired: invitations work for 90 days. Ask the person who invited you for a new one." });
   const { team, invite: inv } = found;
   const me = await currentUser(req);
   res.json({
-    team: { name: team.name, ownerName: team.ownerName, looks: lookNames(team.looks) },
+    team: { name: team.name, ownerName: team.ownerName, looks: lookNames(team.looks), lookIds: team.looks },
     email: inv.email,
     status: inv.status,
     mine: !!me && inv.status === "joined" && inv.userId === me.id ? inv.shootId : null,

@@ -1157,6 +1157,7 @@ export async function renderStudio(ctx, id) {
         ${best && !locked ? html`<a class="btn btn-ghost btn-lg" href="${sizeMedia(best.file, "linkedin")}" download>${icon("briefcase")} LinkedIn photo</a>` : ""}
         ${locked ? "" : html`<button class="btn btn-ghost btn-lg" id="dlAll" aria-label="All ${n} ZIP: download all ${plural(n, "headshot")}, ${what}, in one ZIP file">${icon("download")} All ${n} <span class="dl-what">ZIP</span></button>`}
       </div>
+      ${s.team && best ? html`<p class="small muted team-pick-note" id="teamPickNote">${icon("users")} ${state.user?.teamId === s.team.id ? `This is the headshot on your ${s.team.name} team page.` : `This is the headshot ${s.team.ownerName || "your team admin"} sees for ${s.team.name}.`} To change it, choose <b>Make this my pick</b> on another.</p>` : ""}
       ${locked || s.sample ? "" : html`<p class="small dl-more"><a class="link" href="#upgrade">More looks or another shoot</a></p>`}`.v;
       $("#dlBest")?.addEventListener("click", () => downloadAll(formatHrefs(best.file, fmt)));
       $("#dlAll")?.addEventListener("click", async (e) => {
