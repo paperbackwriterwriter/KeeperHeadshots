@@ -249,8 +249,10 @@ export async function renderDashboard({ root, navigate }) {
   // to buying). For the admin's own "Include me" shoot too.
   const waiting = data.shoots.find((s) => s.team && ["draft", "checking", "checked"].includes(s.status));
   if (waiting) {
-    const go = waiting.status === "checked" ? "Develop my headshots" : waiting.selfieCount ? "Continue my headshot" : "Add your photos";
-    const teamBanner = html`<div class="banner banner-info" data-team-waiting>${icon("users")}<div><b>Your ${waiting.team} headshot is waiting.</b>${waiting.status === "checked" ? "Your photos are checked: one step left." : "It's set to the team's looks, so everyone matches."}</div><a class="btn btn-sm btn-flash" href="/app/shoot/${waiting.id}" data-link>${go} ${icon("arrow-right")}</a></div>`;
+    // (A set under the minimum score needs new selfies first: "Retake needed".)
+    const ready = waiting.status === "checked" && !(waiting.checkScore != null && waiting.checkScore < MIN_CHECK_SCORE);
+    const go = ready ? "Develop my headshots" : waiting.selfieCount ? "Continue my headshot" : "Add your photos";
+    const teamBanner = html`<div class="banner banner-info" data-team-waiting>${icon("users")}<div><b>Your ${waiting.team} headshot is waiting.</b>${ready ? "Your photos are checked: one step left." : "It's set to the team's looks, so everyone matches."}</div><a class="btn btn-sm btn-flash" href="/app/shoot/${waiting.id}" data-link>${go} ${icon("arrow-right")}</a></div>`;
     grid.insertAdjacentHTML("beforebegin", teamBanner.v);
     // (A member's "Your team has paid" banner says the same thing less usefully.)
     if (state.user?.plan?.teamMember) root.querySelector("[data-plan-banner]")?.setAttribute("hidden", "");

@@ -1324,7 +1324,7 @@ app.post("/api/shoots/:id/generate", requireUser, async (req, res) => {
   let reshootMarked = null;
   try {
     // A team shoot was paid for when its invite was sent, unless a refund since took that back.
-    if (meta.team && !(await teams.seatPaid(meta))) throw new PlanError("This team shoot is no longer paid for. Ask your team admin to buy a package or get in touch with us.", "team_unpaid", 402);
+    if (meta.team && !(await teams.seatPaid(meta))) throw new PlanError(meta.team.id === req.user.teamId ? "Your refund took back the shoot that paid for your own team seat. Buy a package to pay for it again, or delete this shoot." : "This team shoot is no longer paid for. Ask your team admin to buy a package or get in touch with us.", "team_unpaid", 402);
     const original = await reshootGrant(meta, req.user.id);
     // A reshoot whose original is gone (deleted) develops like any other shoot.
     if (meta.reshootOf && !original) {
@@ -1831,8 +1831,9 @@ app.post("/api/team/invites/:inviteId/remind", requireUser, async (req, res) => 
   const member = inv.userId ? await users.byId(inv.userId).catch(() => null) : null;
   if (member?.remindersOff) return res.status(409).json({ error: "They've turned off reminder emails." });
   const to = member?.email || inv.email;
-  if (await overLimit("invite-mail", canonicalEmail(to), INVITE_EMAILS_PER_DAY, DAY_MS)) return res.status(429).json({ error: `We've emailed ${to} ${INVITE_EMAILS_PER_DAY} times today. Try again tomorrow.` });
-  const stage = s.status === "checked" ? "checked" : s.selfies.length ? "uploading" : "joined";
+  if (await overLimit("invite-mail", canonicalEmail(to), INVITE_EMAILS_PER_DAY, DAY_MS)) return res.status(429).json({ error: `We've emailed ${inv.email} ${INVITE_EMAILS_PER_DAY} times today. Try again tomorrow.` });
+  // (A set under the minimum score needs new selfies, not Develop.)
+  const stage = s.status === "checked" && !(s.check?.overall_score < MIN_CHECK_SCORE) ? "checked" : s.selfies.length ? "uploading" : "joined";
   const { subject, text, html } = teamReminderEmail({ ownerName: accountName(req.user.name), teamName: team.name, link: `${appOrigin(req)}/app/shoot/${s.id}`, stage });
   await sendMail({ from: { name: "Keeper Headshots", address: MAIL_FROM }, replyTo: { name: accountName(req.user.name) || "Keeper member", address: req.user.email }, to, subject, text, html });
   await teams.markReminded(team.id, inv.id);
@@ -1847,6 +1848,9 @@ app.post("/api/team/me", requireUser, async (req, res) => {
   const team = await teams.getTeam(req.user.teamId);
   if (!team || team.ownerId !== req.user.id) return res.status(400).json({ error: "Set up your team first." });
   const mine = Object.values(team.invites || {}).find((i) => i.self && i.status === "joined" && i.userId === req.user.id && i.shootId);
+  // (Its shoot deleted after it was developed: the seat was used, so there's
+  // no second one; QA 14 Dec: this sent the admin to a missing shoot.)
+  if (mine && !(await shoots.getMeta(mine.shootId).catch(() => null))) return res.status(409).json({ error: "You've used your team shoot: it was developed, then deleted. Buy a package to start a shoot of your own.", code: "self_used" });
   if (mine) return res.json({ shootId: mine.shootId, user: publicUser(req.user) });
   // (Invited but not taken: a failed try. It's accepted now.)
   const open = (t) => Object.values(t?.invites || {}).find((i) => i.self && (i.status === "invited" || (i.status === "joined" && i.userId === req.user.id)));

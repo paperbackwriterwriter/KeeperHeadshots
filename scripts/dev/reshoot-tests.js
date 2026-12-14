@@ -381,7 +381,8 @@ const mine = async (f) => (await f("/api/showcase/mine")).j?.entry || null;
   const codes = both.map((r) => `${r.status}${r.j?.code ? ` ${r.j.code}` : ""}`).sort();
   const metaFile = `${DATA}/shoots/${sid}.json`;
   const meta = () => JSON.parse(fs.readFileSync(metaFile, "utf8"));
-  ok("a double click on Retry starts one retry and counts once", codes.join() === "202,429 retry_soon" && meta().resumes === 1, `${codes} resumes ${meta().resumes}`);
+  // (The second may also find the retry already running: 409.)
+  ok("a double click on Retry starts one retry and counts once", (codes.join() === "202,429 retry_soon" || codes.join() === "202,409") && meta().resumes === 1, `${codes} resumes ${meta().resumes}`);
   holdBack(await settle(g, sid), 2);
   fs.writeFileSync(metaFile, JSON.stringify({ ...meta(), resumeStartedAt: new Date().toISOString() }));
   const soon = await g(`/api/shoots/${sid}/resume`, { method: "POST", body: "{}" });

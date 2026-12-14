@@ -167,3 +167,24 @@ Promotion code KEEPERTEAM (16 Nov, owner request): 100% off any package, no use 
 - **C23-4** (low, fixed 23 Nov): a live Stripe key was accepted on a local copy (no VERCEL_ENV), contrary to "test-mode keys only on previews and local copies". Test: env-tests.
 Unverified (23 Nov): on Android without Chrome the intent fallback may show the Chrome offer again; a failed showcase/review/invitation clean-up after a refund is logged once and never retried; a funnel booking that lands but times out leaves revenueCounted false; KEEPERTEAM also applies to the keep offers unless restricted in Stripe (owner's decision); receipts go to the email given at the first checkout, which may be unconfirmed.
 
+## Added at the nightly re-check, 14 Dec
+All 114 rows re-checked on 14 Dec: pass, or known (C3-2, C3-3, rows 43 and 81); row 12 changed (30 an hour, refused requests not counted), rows 11 and 49 moved lines, row 80 fixed earlier.
+
+**Found 14 Dec (all fixed 14 Dec, tests in team-pages-tests):**
+- **C1214-1** (low): an admin who deleted their account with their own "Include me" shoot undeveloped: the give-back was refused once the removal had begun, so that shoot counted as spent and a later refund could mark a colleague's paid seat unpaid. The own seat now goes back before the removal begins.
+- **C1214-2** (low): the funnel's net revenue for a period holding only a refund of an older sale read "$-14.50"; now "−$14.50".
+- **C1214-3** (low, wording): the admin's own unpaid "Include me" seat was described as a member's (develop refusal "Ask your team admin", the team page's refund note naming the admin). Now said as "your own". Still open: the dashboard's team banner for such a seat (it can't tell the seat is unpaid).
+Unverified: the refund alert's "team seat(s) taken but no longer paid for" also counts the admin's own seat.
+
+| Item | Check |
+|---|---|
+| 115 | Include me charges one credit (none for the site owner); again returns the same shoot; refused while owing (409) or with no credits (402), leaving no row. |
+| 116 | Include me and refunds: a full refund puts the own undeveloped seat into debt; a new package settles it; refunding that package puts it back; deleting the own shoot settles it with no free credit; a partial refund takes unused credits first. |
+| 117 | Include me and a chargeback: lost puts the own seat into debt, won restores it, a late funds_withdrawn takes nothing. |
+| 118 | Include me and admin account deletion: the own undeveloped seat counts as unspent; no colleague's seat is left unpaid because of it (C1214-1). |
+| 119 | An own unpaid seat's wording: develop refusal, team page refund note (C1214-3). |
+| 120 | Sign-up package box per package and with ?from=fb: name, shoots and headshots, crossed-out full price, "one-time", fits 320 px; none for offers, unknown ids or /app/buy/starterx. |
+| 121 | "Payment received." banner: focused, no toast, gone on reload; debt-settling wording; "Order complete." for 100%-off; cancel toast; reopened after 2 min says "already applied". |
+| 122 | Funnel net revenue and average order for a period with refunds of older sales (C1214-2). |
+| 123 | An email change updates the Stripe customer's email (email-change-tests). |
+

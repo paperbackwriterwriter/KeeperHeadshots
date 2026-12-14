@@ -30,7 +30,7 @@ const shootLabel = (m) => {
 // withdrew in the last 30 days, and joined seats it left unpaid until a new
 // package settles them (lib/billing.js reconcileRefund).
 const RECENT_MS = 30 * 24 * 60 * 60 * 1000;
-const who = (list) => list.map((m) => m.name || m.email).join(", ");
+const who = (list) => list.map((m) => (m.self ? "you" : m.name || m.email)).join(", ");
 // A withdrawn invitation whose address was invited again (or joined) is old news.
 // (The server marks it: the same inbox, however it's spelled, invited again
 // afterwards, whatever became of that invitation; lib/teams.js teamStatus.)
@@ -38,12 +38,15 @@ const reinvited = (t, m) => m.status === "withdrawn" && !!m.reinvited;
 const shownMembers = (t) => t.members.filter((m) => !reinvited(t, m));
 function refundNote(t) {
   const withdrawn = t.members.filter((m) => m.status === "withdrawn" && !reinvited(t, m) && Date.now() - Date.parse(m.endedAt || 0) < RECENT_MS);
-  const unpaid = t.members.filter((m) => m.unpaid);
-  if (!withdrawn.length && !unpaid.length) return "";
+  // (The admin's own "Include me" seat is said separately, as "your own".)
+  const unpaid = t.members.filter((m) => m.unpaid && !m.self);
+  const ownUnpaid = t.members.some((m) => m.unpaid && m.self);
+  if (!withdrawn.length && !unpaid.length && !ownUnpaid) return "";
   const one = (list) => list.length === 1;
   return html`<div class="banner banner-warn" id="refundNote">${icon("info")}<div><b>Your refund changed your team.</b>
     ${withdrawn.length ? html`${one(withdrawn) ? "The invitation" : `${withdrawn.length} invitations`} to ${who(withdrawn)} ${one(withdrawn) ? "was" : "were"} withdrawn: ${one(withdrawn) ? "its shoot" : "their shoots"} went toward the refund, and ${one(withdrawn) ? "the link no longer works" : "the links no longer work"}.` : ""}
-    ${unpaid.length ? html`${who(unpaid)} ${one(unpaid) ? "has" : "have"} joined but can't develop ${one(unpaid) ? "their headshots" : "headshots"} now: the refund took back the ${one(unpaid) ? "shoot" : "shoots"} that paid for ${one(unpaid) ? "their seat" : "their seats"}. Buying a package pays for ${one(unpaid) ? "it" : "them"} again.` : ""}</div></div>`;
+    ${unpaid.length ? html`${who(unpaid)} ${one(unpaid) ? "has" : "have"} joined but can't develop ${one(unpaid) ? "their headshots" : "headshots"} now: the refund took back the ${one(unpaid) ? "shoot" : "shoots"} that paid for ${one(unpaid) ? "their seat" : "their seats"}. Buying a package pays for ${one(unpaid) ? "it" : "them"} again.` : ""}
+    ${ownUnpaid ? "Your own team shoot can't be developed now either: buying a package pays for it again, or you can delete it." : ""}</div></div>`;
 }
 // The People list, most useful first (owner, 11 Dec): ready, in progress,
 // waiting to accept, then ended.
@@ -209,6 +212,8 @@ export async function renderTeamAdmin({ root, navigate }) {
     const credits = state.user.plan?.tier === "owner" ? "unlimited" : String(state.user.plan?.credits || 0);
     const ready = t.members.filter((m) => m.pick);
     const me = t.members.find((m) => m.self && m.status === "joined" && m.shootId);
+    // (Developed, then deleted: the seat was used; server.js /api/team/me.)
+    const meUsed = !me && t.members.some((m) => m.self && m.status === "deleted");
     const people = ordered(shownMembers(t));
     const live = people.filter((m) => !ENDED.includes(m.status));
     const liveInbox = new Set(people.filter((m) => m.status === "invited" || m.status === "joined").map((m) => String(m.email || "").toLowerCase()));
@@ -229,7 +234,9 @@ export async function renderTeamAdmin({ root, navigate }) {
           <textarea class="input" id="emails" rows="2" placeholder="alex@company.com, sam@company.com"></textarea>
           <button class="btn btn-ink" id="sendInvites" ${lockedNow() ? raw("disabled") : ""}>${icon("send")} Send invites</button>
         </form>
-        ${me
+        ${meUsed
+          ? html`<p class="small team-me muted">You've used your team shoot (it was developed, then deleted).</p>`
+          : me
           ? html`<p class="small team-me">${icon("user-round")} You're on the team too. <a class="link" href="/app/shoot/${me.shootId}" data-link>Open my headshot shoot</a></p>`
           : html`<p class="small team-me">Want your own headshot to match? <button type="button" class="link link-btn" id="includeMe" ${lockedNow() || credits === "0" ? raw("disabled") : ""}>Include me</button> <span class="muted">(uses one shoot)</span></p>`}
         ${credits === "0" ? html`<p class="small">No shoots left to give. <a class="link" href="/app/buy/${PACKAGES[PACKAGES.length - 1].id}?return=team" data-link>Buy ${PACKAGES[PACKAGES.length - 1].name} (${PACKAGES[PACKAGES.length - 1].shoots} shoots)</a> or <a class="link" href="/#pricing">see all packages</a>.</p>` : ""}
@@ -250,7 +257,7 @@ export async function renderTeamAdmin({ root, navigate }) {
                   <div><b title="${who}">${who}</b>${m.name || m.self ? html`<span class="muted small">${m.email}</span>` : ""}<span class="${cls} tm-badge">${label}</span></div></div>
                 <div class="tm-actions">
                   ${m.pick ? html`<a class="btn btn-ghost btn-sm" href="${media(m.pick, true)}" download>Portrait</a><a class="btn btn-ghost btn-sm" href="${squareMedia(m.pick)}" download>Square</a><a class="btn btn-ghost btn-sm" href="${sizeMedia(m.pick, "linkedin")}" download>LinkedIn</a>` : ""}
-                  ${m.self && !m.pick ? html`<a class="btn btn-ghost btn-sm" href="/app/shoot/${m.shootId}" data-link>Open</a>` : ""}
+                  ${m.self && !m.pick && m.status === "joined" && m.shootId ? html`<a class="btn btn-ghost btn-sm" href="/app/shoot/${m.shootId}" data-link>Open</a>` : ""}
                   ${remindable(m) && data.email ? html`<button class="btn btn-ghost btn-sm" data-remind="${m.id}">Remind</button>` : ""}
                   ${m.status === "invited" && !m.self
                     ? html`<button class="btn btn-ghost btn-sm" data-copy="${m.id}">Copy link</button>${data.email ? html`<button class="btn btn-ghost btn-sm" data-resend="${m.id}">Resend</button>` : ""}<button class="btn btn-ghost btn-sm" data-cancel="${m.id}">Cancel</button>`

@@ -35,13 +35,13 @@ Object.assign(process.env, {
   DATA_DIR: dir, SESSION_SECRET: crypto.randomBytes(32).toString("hex"), VERCEL: "1", VERCEL_ENV: "preview", NODE_ENV: "test",
   ANTHROPIC_API_KEY: "sk-ant-test", ANTHROPIC_BASE_URL: M, GEMINI_API_KEY: "test", GEMINI_BASE_URL: M,
   RESEND_API_KEY: "re_test", RESEND_BASE_URL: M, STRIPE_SECRET_KEY: "sk_test_mock", STRIPE_API_BASE: M, STRIPE_PUBLISHABLE_KEY: "pk_test_mockmockmock", RENDER_SLOTS: "3",
-  SIGNUP_LIMIT_EXEMPT_IPS: "127.0.0.1,::1,::ffff:127.0.0.1",
+  SIGNUP_LIMIT_EXEMPT_IPS: "127.0.0.1,::1,::ffff:127.0.0.1", OWNER_EMAILS: "owner-teampages@example.com",
 });
 const { default: app } = await import("../../server.js");
 delete process.env.VERCEL;
 const { users, id } = await import("../../lib/store.js");
 const { setSession, hashPassword } = await import("../../lib/auth.js");
-const { updateJSON } = await import("../../lib/storage.js");
+const { updateJSON, getJSON } = await import("../../lib/storage.js");
 const server = app.listen(0, "127.0.0.1");
 await new Promise((resolve) => server.once("listening", resolve));
 const BASE = `http://127.0.0.1:${server.address().port}`;
@@ -301,6 +301,100 @@ try {
     await page.locator("#teamPickNote").waitFor();
     assert.match(await page.locator("#teamPickNote").innerText(), /This is the headshot Dana Whitfield sees for Acme Robotics\. To change it, choose Make this my pick on another\./);
     pass("a finished team shoot says which headshot the admin sees");
+    await ctx.close();
+  }
+
+  // QA 14 Dec: the admin's own team shoot developed, then deleted: Include me
+  // says the seat was used (it sent them to a missing shoot), and the team
+  // page says so instead of offering it; no Open link on a row with no shoot.
+  {
+    const own = await person("Uma Usedit");
+    await buy(own.cookie, "starter");
+    await post(own.cookie, "/api/team", { name: "Used", looks: LOOKS.slice(0, 1) });
+    const sid = (await post(own.cookie, "/api/team/me")).j.shootId;
+    // (Developed: a frame recorded on the shoot is what makes the seat spent.)
+    await updateJSON(`shoots/${sid}.json`, (m) => ({ ...m, status: "done", shots: [{ id: "shot_x", status: "done" }] }));
+    assert.equal((await call(own.cookie, "DELETE", `/api/shoots/${sid}`)).status, 200);
+    const again = await post(own.cookie, "/api/team/me");
+    assert.equal(again.status, 409, JSON.stringify(again.j));
+    assert.equal(again.j.code, "self_used");
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+    await ctx.addCookies([{ name: "ahg_session", value: own.cookie.split("=").slice(1).join("="), url: BASE }]);
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/app/team`);
+    await page.locator(".team-me").waitFor();
+    assert.match(await page.locator(".team-me").innerText(), /You've used your team shoot/);
+    assert.equal(await page.locator("#includeMe").count(), 0);
+    assert.equal(await page.locator('.team-member a[href="/app/shoot/"]').count(), 0, "no Open link to nowhere");
+    pass("Include me after the admin's own developed team shoot was deleted: says the seat was used, no link to a missing shoot");
+    await ctx.close();
+  }
+
+  // QA 14 Dec: a set that failed the photo check isn't "one step left".
+  {
+    const sid = joined.j.shootId;
+    const kim = (await get(admin.cookie, "/api/team")).j.team.members.find((m) => m.email.startsWith("kim"));
+    const kimUser = await users.byEmail(kim.email);
+    const kimCookie = cookieFor(kimUser);
+    const kimShoot = (await get(kimCookie, "/api/shoots")).j.shoots.find((x) => x.team);
+    await updateJSON(`shoots/${kimShoot.id}.json`, (m) => ({ ...m, status: "checked", selfies: [{ file: `${kimShoot.id}/s1.jpg` }], check: { overall_score: 40, verdict: "retake", photos: [] } }));
+    const ctx = await browser.newContext({ ...devices["Pixel 7"], deviceScaleFactor: 1 });
+    await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+    await ctx.addCookies([{ name: "ahg_session", value: kimCookie.split("=").slice(1).join("="), url: BASE }]);
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/app`);
+    await page.locator("[data-team-waiting]").waitFor();
+    const text = await page.locator("[data-team-waiting]").innerText();
+    assert.doesNotMatch(text, /one step left|Develop my headshots/, text);
+    assert.match(text, /Continue my headshot/);
+    await ctx.close();
+    const row = kim;
+    await updateJSON(`teams/${(await get(admin.cookie, "/api/team")).j.team.id}.json`, (tj) => ({ ...tj, invites: { ...tj.invites, [row.id]: { ...tj.invites[row.id], remindedAt: null } } }));
+    assert.equal((await post(admin.cookie, `/api/team/invites/${row.id}/remind`)).status, 200);
+    const m = (await mails(kim.email)).pop();
+    assert.doesNotMatch(m.text, /press Develop/);
+    assert.ok(sid);
+    pass("a team shoot whose photos failed the check: the banner and the reminder don't say 'press Develop'");
+  }
+
+  // QA 14 Dec: an admin who deletes their account with their own team shoot
+  // undeveloped: that shoot counts as unspent (it was counted as spent, so a
+  // later refund could mark a colleague's paid seat unpaid instead).
+  {
+    const gone = await person("Gil Gone");
+    await buy(gone.cookie, "starter");
+    await post(gone.cookie, "/api/team", { name: "Gone", looks: LOOKS.slice(0, 1) });
+    await post(gone.cookie, "/api/team/me");
+    for (const name of ["ann", "bo"]) {
+      const addr = `${name}${t}@example.com`;
+      const inv = (await post(gone.cookie, "/api/team/invites", { emails: addr })).j.results[0];
+      const who = await person(name, { email: addr });
+      assert.equal((await post(who.cookie, `/api/join/${tokenOf(inv.link)}`)).status, 200);
+    }
+    assert.equal((await post(gone.cookie, "/api/account/delete", { password: "password123" })).status, 200);
+    const rec = await getJSON(`teams/gone/${gone.user.id}.json`);
+    assert.ok(rec, "the closed team's seat record");
+    assert.equal(Object.values(rec.left).reduce((a, b) => a + b, 0), 1, JSON.stringify(rec.left));
+    pass("an admin deleting their account with their own team shoot undeveloped: it counts as unspent");
+  }
+
+  // QA 14 Dec: the funnel's net revenue for a period holding only a refund of
+  // an older sale reads "−$14.50", not "$-14.50".
+  {
+    const owner = await person("Owen Owner", { email: "owner-teampages@example.com" });
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+    await ctx.addCookies([{ name: "ahg_session", value: owner.cookie.split("=").slice(1).join("="), url: BASE }]);
+    const page = await ctx.newPage();
+    const zero = { signup: 0, verified: 0, checked: 0, developed: 0, buyer: 0, purchases: 0, revenue: 0, refunded: 1, refunds: 1450 };
+    await page.route("**/api/owner/funnel*", (route) => route.fulfill({ json: { days: 7, rows: [{ date: "2026-12-14", ...zero }], totals: zero } }));
+    await page.goto(`${BASE}/app/funnel`);
+    await page.locator(".funnel-sum").first().waitFor();
+    const sum = (await page.locator(".funnel-sum").first().innerText()).replace(/\s+/g, " ");
+    assert.doesNotMatch(sum, /\$-/, sum);
+    assert.match(sum, /−\$14\.50 net revenue/, sum);
+    pass("the funnel's net revenue for a refund-only period reads −$14.50");
     await ctx.close();
   }
 
