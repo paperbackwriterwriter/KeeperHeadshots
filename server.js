@@ -936,7 +936,11 @@ app.get("/api/shoots", requireUser, async (req, res) => {
   // (Not the admin's own "Include me" shoot: they aren't a member.)
   const teamShoot = !req.user.joinedTeam && page.shoots.find((s) => s.team?.id && s.team.id !== req.user.teamId);
   const user = teamShoot ? await users.update(req.user.id, (u) => (u.joinedTeam ? UNCHANGED : void (u.joinedTeam = teamShoot.team.id))).catch(() => null) : null;
-  res.json({ shoots: page.shoots.map(summary), nextCursor: page.nextCursor, ...(user ? { user: publicUser(user) } : {}) });
+  // A team seat a refund left unpaid can't be developed (develop: team_unpaid):
+  // the dashboard mustn't offer it. ("own": the admin's own Include-me seat.)
+  const unpaid = new Map();
+  for (const s of page.shoots) if (s.team && ["draft", "checking", "checked"].includes(s.status) && !(await teams.seatPaid(s).catch(() => true))) unpaid.set(s.id, s.team.id === req.user.teamId ? "own" : "member");
+  res.json({ shoots: page.shoots.map((s) => ({ ...summary(s), ...(unpaid.has(s.id) ? { teamUnpaid: unpaid.get(s.id) } : {}) })), nextCursor: page.nextCursor, ...(user ? { user: publicUser(user) } : {}) });
 });
 
 // Managed shoots move through durable deliveries even with no open browser.

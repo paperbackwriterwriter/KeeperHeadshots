@@ -251,8 +251,11 @@ export async function renderDashboard({ root, navigate }) {
   if (waiting) {
     // (A set under the minimum score needs new selfies first: "Retake needed".)
     const ready = waiting.status === "checked" && !(waiting.checkScore != null && waiting.checkScore < MIN_CHECK_SCORE);
-    const go = ready ? "Develop my headshots" : waiting.selfieCount ? "Continue my headshot" : "Add your photos";
-    const teamBanner = html`<div class="banner banner-info" data-team-waiting>${icon("users")}<div><b>Your ${waiting.team} headshot is waiting.</b>${ready ? "Your photos are checked: one step left." : "It's set to the team's looks, so everyone matches."}</div><a class="btn btn-sm btn-flash" href="/app/shoot/${waiting.id}" data-link>${go} ${icon("arrow-right")}</a></div>`;
+    // (A seat a refund left unpaid can't be developed: server.js team_unpaid.)
+    const unpaid = waiting.teamUnpaid;
+    const go = unpaid ? "Open shoot" : ready ? "Develop my headshots" : waiting.selfieCount ? "Continue my headshot" : "Add your photos";
+    const note = unpaid === "own" ? "A refund took back the package that paid for it. Buy a package to develop it, or delete it." : unpaid ? "It isn't paid for right now, so it can't be developed. Ask your team admin." : ready ? "Your photos are checked: one step left." : "It's set to the team's looks, so everyone matches.";
+    const teamBanner = html`<div class="banner banner-info" data-team-waiting>${icon("users")}<div><b>Your ${waiting.team} headshot is waiting.</b>${note}</div><a class="btn btn-sm ${unpaid ? "btn-ghost" : "btn-flash"}" href="/app/shoot/${waiting.id}" data-link>${go} ${icon("arrow-right")}</a></div>`;
     grid.insertAdjacentHTML("beforebegin", teamBanner.v);
     // (A member's "Your team has paid" banner says the same thing less usefully.)
     if (state.user?.plan?.teamMember) root.querySelector("[data-plan-banner]")?.setAttribute("hidden", "");

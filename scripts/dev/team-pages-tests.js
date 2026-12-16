@@ -398,6 +398,88 @@ try {
     await ctx.close();
   }
 
+  // QA 16 Dec: a seat a refund left unpaid isn't offered "Develop" on the
+  // dashboard (develop answers team_unpaid), for a member or the admin's own.
+  {
+    const rae = await person("Rae Refund");
+    await buy(rae.cookie, "starter");
+    await post(rae.cookie, "/api/team", { name: "Refundco", looks: LOOKS.slice(0, 1) });
+    const addr = `m1${t}@example.com`;
+    const inv = (await post(rae.cookie, "/api/team/invites", { emails: addr })).j.results[0];
+    const m1 = await person("Mo One", { email: addr });
+    const sid = (await post(m1.cookie, `/api/join/${tokenOf(inv.link)}`)).j.shootId;
+    const mine = (await post(rae.cookie, "/api/team/me")).j.shootId;
+    for (const x of [sid, mine]) await updateJSON(`shoots/${x}.json`, (m) => ({ ...m, status: "checked", selfies: [{ file: `${x}/s1.jpg` }], check: { overall_score: 90, verdict: "keeper", photos: [] } }));
+    const team = await getJSON(`teams/${(await get(rae.cookie, "/api/team")).j.team.id}.json`);
+    const paidBy = Object.values(team.invites).find((i) => i.paidBy)?.paidBy;
+    assert.ok(paidBy, "seats record their package");
+    await users.update(rae.user.id, (u) => void Object.assign(u, { creditsOwed: 2, refunds: [...(u.refunds || []), { sessionId: paidBy, owedAdded: 2, creditsTaken: 1 }] }));
+    assert.equal((await get(m1.cookie, "/api/shoots")).j.shoots.find((x) => x.id === sid).teamUnpaid, "member");
+    assert.equal((await get(rae.cookie, "/api/shoots")).j.shoots.find((x) => x.id === mine).teamUnpaid, "own");
+    const ctx = await browser.newContext({ ...devices["Pixel 7"], deviceScaleFactor: 1 });
+    await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+    await ctx.addCookies([{ name: "ahg_session", value: m1.cookie.split("=").slice(1).join("="), url: BASE }]);
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/app`);
+    await page.locator("[data-team-waiting]").waitFor();
+    const text = await page.locator("[data-team-waiting]").innerText();
+    assert.doesNotMatch(text, /one step left|Develop my headshots/, text);
+    assert.match(text, /isn't paid for right now/);
+    await ctx.close();
+    pass("a team seat a refund left unpaid: the dashboard doesn't offer Develop (member and admin's own)");
+  }
+
+  // QA 16 Dec: one person, one seat per team, also after they change their
+  // email; and "Invite again" only where the server would accept it.
+  {
+    const ada = await person("Ada Admin");
+    await buy(ada.cookie, "professional");
+    await post(ada.cookie, "/api/team", { name: "Oneseat", looks: LOOKS.slice(0, 1) });
+    const oldAddr = `kimold${t}@example.com`;
+    const newAddr = `kimnew${t}@example.com`;
+    const inv = (await post(ada.cookie, "/api/team/invites", { emails: oldAddr })).j.results[0];
+    const kim = await person("Kim Lo", { email: oldAddr });
+    assert.equal((await post(kim.cookie, `/api/join/${tokenOf(inv.link)}`)).status, 200);
+    assert.equal((await post(kim.cookie, "/api/account/email", { email: newAddr, password: "password123" })).status, 200);
+    const code = (await mails(newAddr)).pop().subject.match(/^(\d{6})/)[1];
+    assert.equal((await post(kim.cookie, "/api/account/email/confirm", { code })).status, 200);
+    const before = await credits(ada.cookie);
+    const again = (await post(ada.cookie, "/api/team/invites", { emails: newAddr })).j.results[0];
+    assert.ok(!again.ok && /already on the team/.test(again.error || ""), JSON.stringify(again));
+    assert.equal(await credits(ada.cookie), before, "nothing charged");
+    // (An invitation that got through anyway, say sent before the change: accepting is refused.)
+    const tid = (await get(ada.cookie, "/api/team")).j.team.id;
+    const other = `kimx${t}@example.com`;
+    const late = (await post(ada.cookie, "/api/team/invites", { emails: other })).j.results[0];
+    await users.update(kim.user.id, (u) => void (u.email = other));
+    const r = await post(cookieFor(await users.byId(kim.user.id)), `/api/join/${tokenOf(late.link)}`);
+    assert.equal(r.status, 409, JSON.stringify(r.j));
+    assert.equal(r.j.code, "invite_dup_member");
+    await users.update(kim.user.id, (u) => void (u.email = newAddr));
+    pass("one person takes one seat per team, also after changing their email");
+
+    // Invite again: hidden for another Gmail spelling of a live invitation.
+    const g1 = `ma.ry${t}@gmail.com`;
+    const g2 = `mary${t}@gmail.com`;
+    await post(ada.cookie, "/api/team/invites", { emails: g1 });
+    const t1 = await getJSON(`teams/${tid}.json`);
+    const row = Object.values(t1.invites).find((i) => i.email === g1);
+    await updateJSON(`teams/${tid}.json`, (tj) => ({ ...tj, invites: { ...tj.invites, [row.id]: { ...tj.invites[row.id], status: "expired" } } }));
+    assert.equal((await post(ada.cookie, "/api/team/invites", { emails: g2 })).j.results[0].ok, true);
+    const members = (await get(ada.cookie, "/api/team")).j.team.members;
+    assert.ok(!members.find((m) => m.email === g1).reinvitable, "not offered while another spelling is live");
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+    await ctx.addCookies([{ name: "ahg_session", value: ada.cookie.split("=").slice(1).join("="), url: BASE }]);
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/app/team`);
+    await page.locator(".team-admin").waitFor();
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator(`[data-reinvite="${g1}"]`).count(), 0);
+    await ctx.close();
+    pass("Invite again isn't offered for an expired spelling of a live invitation");
+  }
+
   // A team page with nothing included yet offers "Include me".
   {
     const other = await person("Ola Admin");

@@ -264,7 +264,7 @@ export async function renderTeamAdmin({ root, navigate }) {
                     : m.status === "invited"
                       ? html`<button class="btn btn-ghost btn-sm" data-cancel="${m.id}">Cancel</button>`
                       : ""}
-                  ${m.status === "expired" && m.email && !liveInbox.has(m.email.toLowerCase()) ? html`<button class="btn btn-ghost btn-sm" data-reinvite="${m.email}">Invite again</button>` : ""}
+                  ${m.status === "expired" && m.email && m.reinvitable && !liveInbox.has(m.email.toLowerCase()) ? html`<button class="btn btn-ghost btn-sm" data-reinvite="${m.email}">Invite again</button>` : ""}
                 </div>
               </li>`;
             })}</ul>`
