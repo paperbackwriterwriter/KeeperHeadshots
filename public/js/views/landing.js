@@ -139,7 +139,7 @@ export function renderLanding({ root, hydrate = false }) {
             <span class="step-no">02</span>
             <div>
               <h3 class="display h-3">Choose your looks</h3>
-              <p>Pair studio backdrops with wardrobe — from seamless studio gray and a navy suit to golden-hour rooftops and a camel knit. Mix up to four looks per shoot.</p>
+              <p>Pair studio backdrops with wardrobe — from seamless studio gray and a navy suit to golden-hour rooftops and a camel knit, or a muted studio color like slate blue, sage, or dusty rose. Mix up to four looks per shoot.</p>
               <div class="step-meta"><span class="chip">${icon("layers")} ${BACKDROPS.length} backdrops</span><span class="chip">${icon("briefcase")} ${OUTFITS.length} outfits</span></div>
             </div>
           </li>

@@ -39,7 +39,7 @@ Object.assign(process.env, {
 });
 const { default: app } = await import("../../server.js");
 delete process.env.VERCEL;
-const { users, id } = await import("../../lib/store.js");
+const { users, shoots, id } = await import("../../lib/store.js");
 const { setSession, hashPassword } = await import("../../lib/auth.js");
 const { updateJSON, getJSON } = await import("../../lib/storage.js");
 const server = app.listen(0, "127.0.0.1");
@@ -162,7 +162,17 @@ try {
     assert.match(m.subject, /reminder from Dana Whitfield/i);
     assert.ok(m.links.some((l) => l.endsWith(`/app/shoot/${joined.j.shootId}`)), JSON.stringify(m.links));
     assert.match(m.text, /Upload a few recent photos/);
-    assert.equal((await post(admin.cookie, `/api/team/invites/${row.id}/remind`)).status, 429, "not twice in a minute");
+    // (Owner, 17 Dec: like our other reminders, a stop link and one a day.)
+    assert.match(m.text, /Don't want reminders like this\? Turn them off: \S+\/unsubscribe\?token=/);
+    assert.ok(m.links.some((l) => l.includes("/unsubscribe?token=")), JSON.stringify(m.links));
+    const twice = await post(admin.cookie, `/api/team/invites/${row.id}/remind`);
+    assert.equal(twice.status, 429, "not twice a day");
+    assert.equal(twice.j.code, "reminded_today");
+    const ago = (h) => updateJSON(`teams/${team.id}.json`, (tj) => ({ ...tj, invites: { ...tj.invites, [row.id]: { ...tj.invites[row.id], remindedAt: new Date(Date.now() - h * 3600e3).toISOString() } } }));
+    await ago(23);
+    assert.equal((await post(admin.cookie, `/api/team/invites/${row.id}/remind`)).status, 429, "23 hours later: still today's");
+    await ago(25);
+    assert.equal((await post(admin.cookie, `/api/team/invites/${row.id}/remind`)).status, 200, "the next day");
     assert.equal((await post(admin.cookie, `/api/team/invites/${mine.id}/remind`)).status, 404, "not the admin's own row");
     assert.equal((await post(admin.cookie, `/api/team/invites/${open.id}/remind`)).status, 404, "an open invitation is resent, not reminded");
     assert.equal((await post(member.cookie, `/api/team/invites/${row.id}/remind`)).status, 404, "only the admin");
@@ -172,7 +182,7 @@ try {
     assert.equal(off.status, 409);
     assert.match(off.j.error, /turned off reminder emails/);
     await users.update(member.user.id, (u) => void delete u.remindersOff);
-    pass("Remind: a joined person who hasn't developed gets a nudge to their shoot; not twice a minute, not the admin's own row or an open invitation");
+    pass("Remind: a joined person who hasn't developed gets a nudge to their shoot, with a stop link; once a day, not the admin's own row or an open invitation");
   }
 
   // An ended link: 404 with words that say why links end.
@@ -443,6 +453,7 @@ try {
     assert.equal((await post(kim.cookie, "/api/account/email", { email: newAddr, password: "password123" })).status, 200);
     const code = (await mails(newAddr)).pop().subject.match(/^(\d{6})/)[1];
     assert.equal((await post(kim.cookie, "/api/account/email/confirm", { code })).status, 200);
+    assert.ok((await get(ada.cookie, "/api/team")).j.team.members.some((m) => m.email === newAddr && m.status === "joined"), "the row shows the member's address now");
     const before = await credits(ada.cookie);
     const again = (await post(ada.cookie, "/api/team/invites", { emails: newAddr })).j.results[0];
     assert.ok(!again.ok && /already on the team/.test(again.error || ""), JSON.stringify(again));
@@ -478,6 +489,24 @@ try {
     assert.equal(await page.locator(`[data-reinvite="${g1}"]`).count(), 0);
     await ctx.close();
     pass("Invite again isn't offered for an expired spelling of a live invitation");
+  }
+
+  // QA 14 Dec (owner, 17 Dec): after a free reshoot of a team shoot, only the
+  // shoot whose pick the admin is shown says so.
+  {
+    const kai = await person("Kai Reshoot");
+    const A = id("sht"), B = id("sht"), now = new Date().toISOString();
+    const base = { userId: kai.user.id, createdAt: now, updatedAt: now, selfies: [], looks: LOOKS.slice(0, 1), check: null, review: null, error: null };
+    await shoots.create({ ...base, id: A, name: "Team", status: "done", team: { id: "team_x", name: "Pickco", ownerId: "usr_nobody", ownerName: "Dana Whitfield" }, shots: [{ id: "a1", status: "done", file: `${A}/a1.jpg` }], reshootId: B });
+    await shoots.create({ ...base, id: B, name: "Team · reshoot", status: "done", reshootOf: A, shots: [{ id: "b1", status: "done", file: `${B}/b1.jpg` }] });
+    await shoots.saveShot(A, { id: "a1", status: "done", file: `${A}/a1.jpg` });
+    await shoots.saveShot(B, { id: "b1", status: "done", file: `${B}/b1.jpg` });
+    const pick = async (sid) => (await get(kai.cookie, `/api/shoots/${sid}`)).j.shoot?.teamPick;
+    assert.deepEqual(await pick(A), { team: { id: "team_x", name: "Pickco", ownerName: "Dana Whitfield" }, shown: true });
+    await shoots.updateMeta(A, (m) => void (m.reshootUsed = B));
+    assert.equal((await pick(A)).shown, false, "the first shoot isn't what the admin sees now");
+    assert.equal((await pick(B)).shown, true, "the reshoot is");
+    pass("after a team shoot's free reshoot, only the shoot the admin sees says so");
   }
 
   // A team page with nothing included yet offers "Include me".

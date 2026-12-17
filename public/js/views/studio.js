@@ -674,12 +674,22 @@ export async function renderStudio(ctx, id) {
         <p class="eyebrow" id="editorTitle" aria-live="polite"></p>
         <div class="opt-group">
           <h3 class="h-4">Backdrop</h3>
-          <div class="backdrops" id="backdrops" role="group" aria-label="Backdrop">
-            ${BACKDROPS.map((b) => html`<button type="button" class="opt" data-backdrop="${b.id}" aria-pressed="false">
+          <div id="backdrops" role="group" aria-label="Backdrop">
+            <div class="backdrops">
+            ${BACKDROPS.filter((b) => !b.color).map((b) => html`<button type="button" class="opt" data-backdrop="${b.id}" aria-pressed="false">
               <span class="sw" style="background:radial-gradient(circle at 42% 34%, ${b.tones[0]}, ${b.tones[1]})"></span>
               <span><span class="opt-name">${b.name}</span><span class="opt-sub">${b.blurb}</span></span>
               <span class="tick">${icon("check")}</span>
             </button>`)}
+            </div>
+            <p class="opt-subhead" id="colorsTitle">Studio colors</p>
+            <div class="backdrop-colors" role="group" aria-labelledby="colorsTitle">
+            ${BACKDROPS.filter((b) => b.color).map((b) => html`<button type="button" class="opt opt-color" data-backdrop="${b.id}" aria-pressed="false">
+              <span class="sw" style="background:radial-gradient(circle at 42% 34%, ${b.tones[0]}, ${b.tones[1]})"></span>
+              <span class="opt-name">${b.name}</span>
+              <span class="tick">${icon("check")}</span>
+            </button>`)}
+            </div>
           </div>
         </div>
         <div class="opt-group">
@@ -1157,7 +1167,7 @@ export async function renderStudio(ctx, id) {
         ${best && !locked ? html`<a class="btn btn-ghost btn-lg" href="${sizeMedia(best.file, "linkedin")}" download>${icon("briefcase")} LinkedIn photo</a>` : ""}
         ${locked ? "" : html`<button class="btn btn-ghost btn-lg" id="dlAll" aria-label="All ${n} ZIP: download all ${plural(n, "headshot")}, ${what}, in one ZIP file">${icon("download")} All ${n} <span class="dl-what">ZIP</span></button>`}
       </div>
-      ${s.team && best && (state.user?.teamId === s.team.id || s.team.ownerName) ? html`<p class="small muted team-pick-note" id="teamPickNote">${icon("users")} ${state.user?.teamId === s.team.id ? `This is the headshot on your ${s.team.name} team page.` : `This is the headshot ${s.team.ownerName || "your team admin"} sees for ${s.team.name}.`} To change it, choose <b>Make this my pick</b> on another.</p>` : ""}
+      ${s.teamPick?.shown && best && (state.user?.teamId === s.teamPick.team.id || s.teamPick.team.ownerName) ? html`<p class="small muted team-pick-note" id="teamPickNote">${icon("users")} ${state.user?.teamId === s.teamPick.team.id ? `This is the headshot on your ${s.teamPick.team.name} team page.` : `This is the headshot ${s.teamPick.team.ownerName} sees for ${s.teamPick.team.name}.`} To change it, choose <b>Make this my pick</b> on another.</p>` : ""}
       ${locked || s.sample ? "" : html`<p class="small dl-more"><a class="link" href="#upgrade">More looks or another shoot</a></p>`}`.v;
       $("#dlBest")?.addEventListener("click", () => downloadAll(formatHrefs(best.file, fmt)));
       $("#dlAll")?.addEventListener("click", async (e) => {

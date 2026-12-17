@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { users, shoots, id, readMedia, writeMedia, deleteMedia, dropSelfies, shootFinished, freeClaimKey, mailboxChecks, canonicalEmail } from "./lib/store.js";
 import { backend, createJSON, getJSON, putJSON, updateJSON, del, list as listKeys, UNCHANGED } from "./lib/storage.js";
-import { runReminders, checkUnsubscribeToken } from "./lib/reminders.js";
+import { runReminders, checkUnsubscribeToken, unsubscribeToken } from "./lib/reminders.js";
 import { ogImage } from "./lib/og.js";
 import * as showcase from "./lib/showcase.js";
 import * as reviews from "./lib/reviews.js";
@@ -962,7 +962,9 @@ app.get("/api/shoots/:id", requireUser, async (req, res) => {
   // itself; frame and review claims keep any frame from rendering twice.
   const busy = (shoot.shots || []).some((s) => s.status === "rendering" && Date.now() - Date.parse(s.startedAt) < 90_000)
     || (shoot.status === "reviewing" && shoot.reviewWorkerAt && Date.now() - Date.parse(shoot.reviewWorkerAt) < 90_000);
-  if (!LIVE.includes(shoot.status) || (shoot.jobId && busy)) return res.json({ shoot: shown(shoot) });
+  // (A finished team shoot or its reshoot: whether it's the one the admin sees.)
+  const teamPick = shoot.status === "done" && (shoot.team || shoot.reshootOf) ? await teams.teamPickFor(shoot).catch(() => null) : null;
+  if (!LIVE.includes(shoot.status) || (shoot.jobId && busy)) return res.json({ shoot: { ...shown(shoot), ...(teamPick ? { teamPick } : {}) } });
   // Upgrade earlier live shoots to a durable delivery.
   if (!shoot.jobId) await ensureShootJob(shoot.id).catch((err) => console.error("[shoot-job] upgrade", shoot.id, err.message));
   const moved = await advance(shoot.id, shoot).catch((err) => (console.error("[advance]", shoot.id, err.message), null));
@@ -1830,7 +1832,9 @@ app.post("/api/team/invites/:inviteId/remind", requireUser, async (req, res) => 
   if (!s || !["draft", "checking", "checked"].includes(s.status)) return res.status(409).json({ error: "Their headshots are already developing or done." });
   // A seat a refund left unpaid can't be developed: no "already paid for" nudge.
   if (inv.charged && (req.user.creditsOwed || 0) > 0 && !(await teams.seatPaid({ team: { ...team, ...(inv.paidBy ? { paidBy: inv.paidBy } : {}) } }).catch(() => true))) return res.status(409).json({ error: "That seat is unpaid since your refund. Buying a package pays for it again." });
-  if (inv.remindedAt && Date.now() - Date.parse(inv.remindedAt) < 60_000) return res.status(429).json({ error: "We just sent one. Give it a minute." });
+  // Like our other reminders (owner, 17 Dec): at most one a day per person,
+  // with a link to stop them.
+  if (inv.remindedAt && Date.now() - Date.parse(inv.remindedAt) < DAY_MS) return res.status(429).json({ error: `You've already reminded ${inv.email} today. You can send another tomorrow.`, code: "reminded_today" });
   if (!mailEnabled()) return res.status(503).json({ error: "Email isn't set up here." });
   const member = inv.userId ? await users.byId(inv.userId).catch(() => null) : null;
   if (member?.remindersOff) return res.status(409).json({ error: "They've turned off reminder emails." });
@@ -1838,8 +1842,10 @@ app.post("/api/team/invites/:inviteId/remind", requireUser, async (req, res) => 
   if (await overLimit("invite-mail", canonicalEmail(to), INVITE_EMAILS_PER_DAY, DAY_MS)) return res.status(429).json({ error: `We've emailed ${inv.email} ${INVITE_EMAILS_PER_DAY} times today. Try again tomorrow.` });
   // (A set under the minimum score needs new selfies, not Develop.)
   const stage = s.status === "checked" && !(s.check?.overall_score < MIN_CHECK_SCORE) ? "checked" : s.selfies.length ? "uploading" : "joined";
-  const { subject, text, html } = teamReminderEmail({ ownerName: accountName(req.user.name), teamName: team.name, link: `${appOrigin(req)}/app/shoot/${s.id}`, stage });
-  await sendMail({ from: { name: "Keeper Headshots", address: MAIL_FROM }, replyTo: { name: accountName(req.user.name) || "Keeper member", address: req.user.email }, to, subject, text, html });
+  const unsubscribe = member ? `${appOrigin(req)}/unsubscribe?token=${unsubscribeToken(member.id)}` : null;
+  const oneClick = member ? `${appOrigin(req)}/api/unsubscribe?token=${unsubscribeToken(member.id)}` : null;
+  const { subject, text, html } = teamReminderEmail({ ownerName: accountName(req.user.name), teamName: team.name, link: `${appOrigin(req)}/app/shoot/${s.id}`, stage, unsubscribe });
+  await sendMail({ from: { name: "Keeper Headshots", address: MAIL_FROM }, replyTo: { name: accountName(req.user.name) || "Keeper member", address: req.user.email }, to, subject, text, html, ...(oneClick ? { headers: { "List-Unsubscribe": `<${oneClick}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}) });
   await teams.markReminded(team.id, inv.id);
   res.json({ ok: true });
 });

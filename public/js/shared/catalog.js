@@ -62,7 +62,99 @@ export const BACKDROPS = [
       "open-shade natural light with a soft reflector for fill; natural skin tones with no green colour cast on the face",
     tones: ["#9bb08c", "#4d6446"],
   },
+  // Solid studio colors (owner, 17 Dec): muted shades on seamless paper,
+  // lit like Studio Gray. `color` puts them in their own row in the pickers.
+  {
+    id: "slate-blue",
+    name: "Slate Blue",
+    blurb: "Solid studio color",
+    color: true,
+    prompt:
+      "a seamless a muted slate-blue studio paper backdrop, smooth and evenly lit, with a soft, subtle glow behind the head; a calm, matte, low-saturation colour with no texture, pattern, visible edges or props",
+    light:
+      "classic studio lighting: a large octabox as the key light, 45 degrees to camera-left and slightly above eye level, with a white reflector camera-right for gentle fill and a soft rim light so the hair and shoulders separate cleanly from the background; the backdrop keeps its true muted colour and casts no colour onto the skin",
+    tones: ["#7b8ea3", "#4e5f72"],
+  },
+  {
+    id: "soft-navy",
+    name: "Soft Navy",
+    blurb: "Solid studio color",
+    color: true,
+    prompt:
+      "a seamless a soft, deep dusty navy studio paper backdrop, smooth and evenly lit, with a soft, subtle glow behind the head; a calm, matte, low-saturation colour with no texture, pattern, visible edges or props",
+    light:
+      "classic studio lighting: a large octabox as the key light, 45 degrees to camera-left and slightly above eye level, with a white reflector camera-right for gentle fill and a soft rim light so the hair and shoulders separate cleanly from the background; the backdrop keeps its true muted colour and casts no colour onto the skin",
+    tones: ["#4f5d78", "#2c3548"],
+  },
+  {
+    id: "sage",
+    name: "Sage",
+    blurb: "Solid studio color",
+    color: true,
+    prompt:
+      "a seamless a soft sage-green studio paper backdrop, smooth and evenly lit, with a soft, subtle glow behind the head; a calm, matte, low-saturation colour with no texture, pattern, visible edges or props",
+    light:
+      "classic studio lighting: a large octabox as the key light, 45 degrees to camera-left and slightly above eye level, with a white reflector camera-right for gentle fill and a soft rim light so the hair and shoulders separate cleanly from the background; the backdrop keeps its true muted colour and casts no colour onto the skin",
+    tones: ["#a7b29a", "#78846e"],
+  },
+  {
+    id: "olive",
+    name: "Olive",
+    blurb: "Solid studio color",
+    color: true,
+    prompt:
+      "a seamless a muted olive-green studio paper backdrop, smooth and evenly lit, with a soft, subtle glow behind the head; a calm, matte, low-saturation colour with no texture, pattern, visible edges or props",
+    light:
+      "classic studio lighting: a large octabox as the key light, 45 degrees to camera-left and slightly above eye level, with a white reflector camera-right for gentle fill and a soft rim light so the hair and shoulders separate cleanly from the background; the backdrop keeps its true muted colour and casts no colour onto the skin",
+    tones: ["#8a8966", "#5c5b41"],
+  },
+  {
+    id: "taupe",
+    name: "Warm Taupe",
+    blurb: "Solid studio color",
+    color: true,
+    prompt:
+      "a seamless a warm greige taupe studio paper backdrop, smooth and evenly lit, with a soft, subtle glow behind the head; a calm, matte, low-saturation colour with no texture, pattern, visible edges or props",
+    light:
+      "classic studio lighting: a large octabox as the key light, 45 degrees to camera-left and slightly above eye level, with a white reflector camera-right for gentle fill and a soft rim light so the hair and shoulders separate cleanly from the background; the backdrop keeps its true muted colour and casts no colour onto the skin",
+    tones: ["#b2a395", "#83746a"],
+  },
+  {
+    id: "dusty-rose",
+    name: "Dusty Rose",
+    blurb: "Solid studio color",
+    color: true,
+    prompt:
+      "a seamless a muted dusty-rose studio paper backdrop, smooth and evenly lit, with a soft, subtle glow behind the head; a calm, matte, low-saturation colour with no texture, pattern, visible edges or props",
+    light:
+      "classic studio lighting: a large octabox as the key light, 45 degrees to camera-left and slightly above eye level, with a white reflector camera-right for gentle fill and a soft rim light so the hair and shoulders separate cleanly from the background; the backdrop keeps its true muted colour and casts no colour onto the skin",
+    tones: ["#c4a6a1", "#977874"],
+  },
+  {
+    id: "clay",
+    name: "Soft Clay",
+    blurb: "Solid studio color",
+    color: true,
+    prompt:
+      "a seamless a muted terracotta clay studio paper backdrop, smooth and evenly lit, with a soft, subtle glow behind the head; a calm, matte, low-saturation colour with no texture, pattern, visible edges or props",
+    light:
+      "classic studio lighting: a large octabox as the key light, 45 degrees to camera-left and slightly above eye level, with a white reflector camera-right for gentle fill and a soft rim light so the hair and shoulders separate cleanly from the background; the backdrop keeps its true muted colour and casts no colour onto the skin",
+    tones: ["#b68f7c", "#86655a"],
+  },
+  {
+    id: "charcoal",
+    name: "Charcoal",
+    blurb: "Solid studio color",
+    color: true,
+    prompt:
+      "a seamless a deep matte charcoal-grey studio paper backdrop, smooth and evenly lit, with a soft, subtle glow behind the head; a calm, matte, low-saturation colour with no texture, pattern, visible edges or props",
+    light:
+      "classic studio lighting: a large octabox as the key light, 45 degrees to camera-left and slightly above eye level, with a white reflector camera-right for gentle fill and a soft rim light so the hair and shoulders separate cleanly from the background; the backdrop keeps its true muted colour and casts no colour onto the skin",
+    tones: ["#55585d", "#2e3033"],
+  },
 ];
+export const SCENE_BACKDROPS = BACKDROPS.filter((b) => !b.color);
+export const COLOR_BACKDROPS = BACKDROPS.filter((b) => b.color);
 
 export const OUTFITS = [
   { id: "navy-suit", name: "Navy Suit", prompt: "a tailored navy wool suit jacket with notch lapels over a crisp white dress shirt with the collar open (no tie); fitted shoulders and a clean, wrinkle-free drape", colors: ["#1c2a44", "#f3f1ec"] },
