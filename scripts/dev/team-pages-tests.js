@@ -168,6 +168,7 @@ try {
     const twice = await post(admin.cookie, `/api/team/invites/${row.id}/remind`);
     assert.equal(twice.status, 429, "not twice a day");
     assert.equal(twice.j.code, "reminded_today");
+    assert.ok(twice.j.error.includes(lee) && /last 24 hours/.test(twice.j.error), twice.j.error);
     const ago = (h) => updateJSON(`teams/${team.id}.json`, (tj) => ({ ...tj, invites: { ...tj.invites, [row.id]: { ...tj.invites[row.id], remindedAt: new Date(Date.now() - h * 3600e3).toISOString() } } }));
     await ago(23);
     assert.equal((await post(admin.cookie, `/api/team/invites/${row.id}/remind`)).status, 429, "23 hours later: still today's");
@@ -506,7 +507,28 @@ try {
     await shoots.updateMeta(A, (m) => void (m.reshootUsed = B));
     assert.equal((await pick(A)).shown, false, "the first shoot isn't what the admin sees now");
     assert.equal((await pick(B)).shown, true, "the reshoot is");
+    // QA 18 Dec: choosing a pick (PATCH) keeps the note's facts in the answer.
+    const patched = await call(kai.cookie, "PATCH", `/api/shoots/${B}`, { pickedShotId: "b1" });
+    assert.equal(patched.status, 200, JSON.stringify(patched.j));
+    assert.equal(patched.j.shoot.teamPick?.shown, true, "a pick doesn't drop the note");
     pass("after a team shoot's free reshoot, only the shoot the admin sees says so");
+  }
+
+  // QA 18 Dec: five Remind presses at once send one reminder (once a day).
+  {
+    const ann = await person("Ann Admin");
+    await buy(ann.cookie, "starter");
+    await post(ann.cookie, "/api/team", { name: "Onceco", looks: LOOKS.slice(0, 1) });
+    const addr = `once${t}@example.com`;
+    const inv = (await post(ann.cookie, "/api/team/invites", { emails: addr })).j.results[0];
+    const mo = await person("Mo Once", { email: addr });
+    assert.equal((await post(mo.cookie, `/api/join/${tokenOf(inv.link)}`)).status, 200);
+    const row = (await get(ann.cookie, "/api/team")).j.team.members.find((m) => m.email === addr);
+    const before = (await mails(addr)).length;
+    const codes = (await Promise.all(Array.from({ length: 5 }, () => post(ann.cookie, `/api/team/invites/${row.id}/remind`)))).map((r) => r.status).sort();
+    assert.deepEqual(codes, [200, 429, 429, 429, 429], JSON.stringify(codes));
+    assert.equal((await mails(addr)).length, before + 1, "one reminder sent");
+    pass("five Remind presses at once send one reminder");
   }
 
   // A team page with nothing included yet offers "Include me".

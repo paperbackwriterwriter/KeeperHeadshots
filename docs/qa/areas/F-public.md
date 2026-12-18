@@ -50,7 +50,7 @@ Repo /home/user/keeperheadshots @ d1c7ac7. Stack: start-stack.sh 3616 4616 2616 
 | Keep pick $8.99, keep all + 2 looks $14.99 (terms, refunds, emails) | PREVIEW_OFFERS | OK as stated; pricing anomaly **F2** |
 | 4 looks × 2 takes = 8 headshots per shoot; up to 24/48/96 | MAX_LOOKS, TAKES_PER_LOOK | OK |
 | 1–6 selfies | MIN/MAX_SELFIES | OK |
-| 6 backdrops, 9 outfits; every named look exists; example captions match the example prompts (strip, re, cv, md, lw, team) | catalog.js, examples.js | OK |
+| 14 backdrops (6 scenes + 8 studio colors, 17 Dec), 9 outfits; every named look exists; example captions match the example prompts (strip, re, cv, md, lw, team) | catalog.js, examples.js | OK |
 | White Coat / Scrubs offered to everyone; no badges or logos | studio.js lists all OUTFITS; prompts | OK |
 | Anything that drifts is retaken automatically | pipeline.js QA_ATTEMPTS=3 | OK |
 | ~~"3 AI passes on every shoot"~~ (the home page's stats row was removed on 9 Dec; the phrase no longer appears anywhere) | — | retired |

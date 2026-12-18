@@ -962,14 +962,19 @@ app.get("/api/shoots/:id", requireUser, async (req, res) => {
   // itself; frame and review claims keep any frame from rendering twice.
   const busy = (shoot.shots || []).some((s) => s.status === "rendering" && Date.now() - Date.parse(s.startedAt) < 90_000)
     || (shoot.status === "reviewing" && shoot.reviewWorkerAt && Date.now() - Date.parse(shoot.reviewWorkerAt) < 90_000);
-  // (A finished team shoot or its reshoot: whether it's the one the admin sees.)
-  const teamPick = shoot.status === "done" && (shoot.team || shoot.reshootOf) ? await teams.teamPickFor(shoot).catch(() => null) : null;
-  if (!LIVE.includes(shoot.status) || (shoot.jobId && busy)) return res.json({ shoot: { ...shown(shoot), ...(teamPick ? { teamPick } : {}) } });
+  if (!LIVE.includes(shoot.status) || (shoot.jobId && busy)) return res.json({ shoot: await withTeamPick(shown(shoot)) });
   // Upgrade earlier live shoots to a durable delivery.
   if (!shoot.jobId) await ensureShootJob(shoot.id).catch((err) => console.error("[shoot-job] upgrade", shoot.id, err.message));
   const moved = await advance(shoot.id, shoot).catch((err) => (console.error("[advance]", shoot.id, err.message), null));
-  res.json({ shoot: shown(await shoots.get(shoot.id) || moved || shoot) });
+  res.json({ shoot: await withTeamPick(shown(await shoots.get(shoot.id) || moved || shoot)) });
 });
+// A finished team shoot or its free reshoot: the team, and whether this is the
+// shoot whose pick the admin sees (lib/teams.js teamPickFor). On every answer
+// that returns such a shoot (QA 18 Dec: a pick dropped the note).
+async function withTeamPick(s) {
+  const teamPick = s?.status === "done" && (s.team || s.reshootOf) ? await teams.teamPickFor(s).catch(() => null) : null;
+  return teamPick ? { ...s, teamPick } : s;
+}
 
 app.post("/api/shoots", requireUser, async (req, res) => {
   const plan = planFor(req.user);
@@ -1688,7 +1693,7 @@ app.patch("/api/shoots/:id", requireUser, async (req, res) => {
       }
     }
   });
-  res.json({ shoot: await shoots.get(shoot.id) });
+  res.json({ shoot: await withTeamPick(await shoots.get(shoot.id)) });
 });
 
 app.delete("/api/shoots/:id", requireUser, async (req, res) => {
@@ -1834,19 +1839,29 @@ app.post("/api/team/invites/:inviteId/remind", requireUser, async (req, res) => 
   if (inv.charged && (req.user.creditsOwed || 0) > 0 && !(await teams.seatPaid({ team: { ...team, ...(inv.paidBy ? { paidBy: inv.paidBy } : {}) } }).catch(() => true))) return res.status(409).json({ error: "That seat is unpaid since your refund. Buying a package pays for it again." });
   // Like our other reminders (owner, 17 Dec): at most one a day per person,
   // with a link to stop them.
-  if (inv.remindedAt && Date.now() - Date.parse(inv.remindedAt) < DAY_MS) return res.status(429).json({ error: `You've already reminded ${inv.email} today. You can send another tomorrow.`, code: "reminded_today" });
-  if (!mailEnabled()) return res.status(503).json({ error: "Email isn't set up here." });
-  const member = inv.userId ? await users.byId(inv.userId).catch(() => null) : null;
-  if (member?.remindersOff) return res.status(409).json({ error: "They've turned off reminder emails." });
+  // (Looked up first: the reminder goes to their address now, with their stop
+  // link, and only if they haven't turned reminders off; QA 18 Dec.)
+  const member = inv.userId ? await users.byId(inv.userId).catch(() => undefined) : null;
+  if (member === undefined) return res.status(503).json({ error: "We couldn't send that just now. Try again in a minute." });
   const to = member?.email || inv.email;
-  if (await overLimit("invite-mail", canonicalEmail(to), INVITE_EMAILS_PER_DAY, DAY_MS)) return res.status(429).json({ error: `We've emailed ${inv.email} ${INVITE_EMAILS_PER_DAY} times today. Try again tomorrow.` });
+  if (inv.remindedAt && Date.now() - Date.parse(inv.remindedAt) < DAY_MS) return res.status(429).json({ error: `You reminded ${to} in the last 24 hours. You can send another after that.`, code: "reminded_today" });
+  if (!mailEnabled()) return res.status(503).json({ error: "Email isn't set up here." });
+  if (member?.remindersOff) return res.status(409).json({ error: "They've turned off reminder emails." });
+  const claim = await teams.claimReminded(team.id, inv.id, DAY_MS);
+  if (!claim) return res.status(429).json({ error: `You reminded ${to} in the last 24 hours. You can send another after that.`, code: "reminded_today" });
+  const release = () => teams.releaseReminded(team.id, inv.id, claim).catch(() => {});
+  if (await overLimit("invite-mail", canonicalEmail(to), INVITE_EMAILS_PER_DAY, DAY_MS)) return (await release(), res.status(429).json({ error: `We've emailed ${to} ${INVITE_EMAILS_PER_DAY} times today. Try again tomorrow.` }));
   // (A set under the minimum score needs new selfies, not Develop.)
   const stage = s.status === "checked" && !(s.check?.overall_score < MIN_CHECK_SCORE) ? "checked" : s.selfies.length ? "uploading" : "joined";
   const unsubscribe = member ? `${appOrigin(req)}/unsubscribe?token=${unsubscribeToken(member.id)}` : null;
   const oneClick = member ? `${appOrigin(req)}/api/unsubscribe?token=${unsubscribeToken(member.id)}` : null;
   const { subject, text, html } = teamReminderEmail({ ownerName: accountName(req.user.name), teamName: team.name, link: `${appOrigin(req)}/app/shoot/${s.id}`, stage, unsubscribe });
-  await sendMail({ from: { name: "Keeper Headshots", address: MAIL_FROM }, replyTo: { name: accountName(req.user.name) || "Keeper member", address: req.user.email }, to, subject, text, html, ...(oneClick ? { headers: { "List-Unsubscribe": `<${oneClick}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}) });
-  await teams.markReminded(team.id, inv.id);
+  try {
+    await sendMail({ from: { name: "Keeper Headshots", address: MAIL_FROM }, replyTo: { name: accountName(req.user.name) || "Keeper member", address: req.user.email }, to, subject, text, html, ...(oneClick ? { headers: { "List-Unsubscribe": `<${oneClick}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}) });
+  } catch (err) {
+    await release();
+    throw err;
+  }
   res.json({ ok: true });
 });
 

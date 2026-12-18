@@ -223,4 +223,15 @@ All checklist items pass or are known (middleware M1-M12, routes 1-83, the cross
 | E-N30 | The demo account: every write route is refused, its shoot unchanged. |
 | E-N31 | Browser: no CSP violations on 14 pages; reflected-XSS probes raise nothing. |
 | E-N32 | Logs: no reset/verify links, session ids or full addresses; a refused cross-origin request no longer logs an invitation token from the path (fixed 30 Nov; google-tests). |
+| E-N33 | Remind, resend, link and cancel give 404/409 for another admin, a member, a self row and `__proto__`/constructor/toString ids; an unpaid seat gives 409. |
+| E-N34 | Remind is once per person per 24 hours even with 5 requests at once (claimed in one write before sending; 18 Dec fix). |
+| E-N35 | Remind honours remindersOff, carries the stop link and List-Unsubscribe/-Post, goes to the member's current address, names that address in refusals, and refuses (503) when the member's account can't be read (18 Dec fix). |
+| E-N36 | Include me: unconfirmed 403, demo 403, member or no team 400; one charge from several tabs. |
+| E-N37 | teamPick on GET and PATCH /api/shoots/:id goes only to the shoot's owner; the admin and other users get 404. |
+| E-N38 | A member's current email on the team page goes only to that team's admin. |
+| E-N39 | Email change: strict address check, demo address refused, existing holder 409 (behind the password and 10 a day); 8 tries per code then 429; old reset links and other sessions end; the old address is told only if it was confirmed. |
+| E-N40 | New client output (typo banner, team pick note, team page optgroups, join prefill) is escaped; ZIP entry names are fixed; ZIP downloads are same-origin and image-only. |
+| E-N41 | Studio color backdrops can only be catalog ids (lookFor/cleanLooks); prompts are built only on the server. |
+| E-N42 | Route sweep over all 74 /api routes: cross-origin (also a look-alike host) 403 on every mutating route; requireUser routes 401 signed out; no-store by default. |
+| E-N43 | Admin examples sheet looks up its own jobs only (`Object.hasOwn`; `ids=constructor` reads nothing; 18 Dec fix, finishing E5-03). |
 Unverified: a Blob time-out logs the storage key, which for an invitation is invites/<token>.json; the Google callback passes a 4xx (an account being deleted) to the JSON handler (overlaps A1-12); re-opening a joined invitation rewrites the account each time.
