@@ -16,10 +16,13 @@ const faqAnswer = (a) => {
   return after === undefined ? a : html`${before}our <a class="link" href="/refunds" data-link>refund policy page</a>${after}`;
 };
 
+// (Owner, 19 Dec: the cycle starts with p1, the man with the fade haircut.)
 const HERO_SETS = [
-  ["hero", 96, 1], ["p1", 95, 5], ["p2", 94, 0], ["p3", 97, 8], ["p4", 95, 3], ["p5", 96, 4], ["p6", 94, 1], ["p7", 95, 5], ["p8", 97, 0],
+  ["p1", 95, 5], ["hero", 96, 1], ["p2", 94, 0], ["p3", 97, 8], ["p4", 95, 3], ["p5", 96, 4], ["p6", 94, 1], ["p7", 95, 5], ["p8", 97, 0],
 ];
 const CYCLE_MS = 8000;
+// The person the page opens on: the first of HERO_SETS.
+const [FIRST, FIRST_SCORE, FIRST_PICK] = HERO_SETS[0];
 // The hero rotates on its own through this many people, then stops on the
 // last (owner, 20 Nov: each person is ten more photo requests). The dots, and
 // Play once it has stopped, still show the others.
@@ -74,9 +77,9 @@ export function renderLanding({ root, hydrate = false }) {
           <h1 class="display h-hero" data-reveal style="--i:1">Professional AI headshots, <em>without</em> the photo shoot.</h1>
           <div class="hero-ba-wrap" data-reveal style="--i:2">
             <div class="hero-ba" role="img" aria-label="Example: a casual selfie, and a professional headshot made from it">
-              <figure><picture>${raw(PHONE_ONLY)}<img src="${example("hero-selfie", 360)}" srcset="${pairSources("hero-selfie")}" sizes="${PAIR_SIZES}" alt="" width="360" height="480" fetchpriority="high" /></picture><figcaption>Your selfie</figcaption></figure>
+              <figure><picture>${raw(PHONE_ONLY)}<img src="${example(`${FIRST}-selfie`, 360)}" srcset="${pairSources(`${FIRST}-selfie`)}" sizes="${PAIR_SIZES}" alt="" width="360" height="480" fetchpriority="high" /></picture><figcaption>Your selfie</figcaption></figure>
               <span class="hero-ba-arrow" aria-hidden="true">${icon("arrow-right")}</span>
-              <figure><picture>${raw(PHONE_ONLY)}<img src="${example("hero-2", 360)}" srcset="${pairSources("hero-2")}" sizes="${PAIR_SIZES}" alt="" width="360" height="480" fetchpriority="high" /></picture><figcaption>Your headshot</figcaption></figure>
+              <figure><picture>${raw(PHONE_ONLY)}<img src="${example(`${FIRST}-${FIRST_PICK + 1}`, 360)}" srcset="${pairSources(`${FIRST}-${FIRST_PICK + 1}`)}" sizes="${PAIR_SIZES}" alt="" width="360" height="480" fetchpriority="high" /></picture><figcaption>Your headshot</figcaption></figure>
             </div>
             <button type="button" class="hero-ba-pause" id="heroPairPause" aria-label="Pause examples">${icon("pause")}</button>
           </div>
@@ -96,18 +99,18 @@ export function renderLanding({ root, hydrate = false }) {
         <div class="sheet" id="heroSheet" data-reveal style="--i:2">
           <div class="sheet-board" role="img" aria-label="Example: one casual selfie becomes a contact sheet of professional headshots of the same person">
             ${HERO_FRAMES.map(
-              ([b, o], i) => html`<div class="sheet-frame ${i === HERO_SETS[0][2] ? "keeper" : ""}" style="--d:${i}">
-                <img src="${example(`hero-${i + 1}`, 360)}" srcset="${frameSources(`hero-${i + 1}`)}" sizes="(max-width: 600px) 23vw, 145px" alt="" loading="${i < 6 ? "eager" : "lazy"}" />
+              ([b, o], i) => html`<div class="sheet-frame ${i === FIRST_PICK ? "keeper" : ""}" style="--d:${i}">
+                <img src="${example(`${FIRST}-${i + 1}`, 360)}" srcset="${frameSources(`${FIRST}-${i + 1}`)}" sizes="(max-width: 600px) 23vw, 145px" alt="" loading="${i < 6 ? "eager" : "lazy"}" />
                 <span class="fno">${String(i + 1).padStart(2, "0")}A</span>
-                ${i === HERO_SETS[0][2] ? greaseCircle() : ""}
+                ${i === FIRST_PICK ? greaseCircle() : ""}
               </div>`,
             )}
           </div>
           <figure class="polaroid">
-            <img src="${example("hero-selfie", 360)}" srcset="${pairSources("hero-selfie")}" sizes="${POLAROID_SIZES}" alt="" loading="lazy" decoding="async" />
+            <img src="${example(`${FIRST}-selfie`, 360)}" srcset="${pairSources(`${FIRST}-selfie`)}" sizes="${POLAROID_SIZES}" alt="" loading="lazy" decoding="async" />
             <figcaption><span>BEFORE</span><span>SELFIE</span></figcaption>
           </figure>
-          <span class="tag-keeper">${icon("badge-check")} Best pick <span class="score" id="heroScore">96</span></span>
+          <span class="tag-keeper">${icon("badge-check")} Best pick <span class="score" id="heroScore">${FIRST_SCORE}</span></span>
         </div>
         <div class="sheet-controls" role="group" aria-label="Example people">
           <div class="sheet-dots">${HERO_SETS.map((_, i) => html`<button type="button" class="sheet-dot" data-set="${i}" aria-label="Show example ${i + 1} of ${HERO_SETS.length}" aria-pressed="${i === 0 ? "true" : "false"}"></button>`)}</div>
@@ -140,7 +143,7 @@ export function renderLanding({ root, hydrate = false }) {
             <div>
               <h3 class="display h-3">Choose your looks</h3>
               <p>Pair studio backdrops with wardrobe — from seamless studio gray and a navy suit to golden-hour rooftops and a camel knit, or a muted studio color like slate blue, sage, or dusty rose. Mix up to four looks per shoot.</p>
-              <div class="step-meta"><span class="chip">${icon("layers")} ${BACKDROPS.length} backdrops</span><span class="chip">${icon("briefcase")} ${OUTFITS.length} outfits</span></div>
+              <div class="step-meta"><span class="chip">${icon("layers")} ${BACKDROPS.filter((b) => !b.retired).length} backdrops</span><span class="chip">${icon("briefcase")} ${OUTFITS.length} outfits</span></div>
             </div>
           </li>
           <li class="step-item" data-reveal>

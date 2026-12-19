@@ -142,7 +142,7 @@ export async function renderTeamAdmin({ root, navigate }) {
           <div class="team-look-fields">
             <b class="team-look-name">Look ${i + 1}</b>
             <label class="sr-only" for="bd-${i}">Backdrop for look ${i + 1}</label>
-            <select class="input" id="bd-${i}" data-i="${i}" data-k="backdrop"><optgroup label="Scenes">${BACKDROPS.filter((b) => !b.color).map((b) => html`<option value="${b.id}" ${b.id === l.backdrop ? raw("selected") : ""}>${b.name}</option>`)}</optgroup><optgroup label="Studio colors">${BACKDROPS.filter((b) => b.color).map((b) => html`<option value="${b.id}" ${b.id === l.backdrop ? raw("selected") : ""}>${b.name}</option>`)}</optgroup></select>
+            <select class="input" id="bd-${i}" data-i="${i}" data-k="backdrop"><optgroup label="Scenes">${BACKDROPS.filter((b) => !b.color).map((b) => html`<option value="${b.id}" ${b.id === l.backdrop ? raw("selected") : ""}>${b.name}</option>`)}</optgroup><optgroup label="Studio colors">${BACKDROPS.filter((b) => b.color && (!b.retired || b.id === l.backdrop)).map((b) => html`<option value="${b.id}" ${b.id === l.backdrop ? raw("selected") : ""}>${b.name}</option>`)}</optgroup></select>
             <label class="sr-only" for="of-${i}">Outfit for look ${i + 1}</label>
             <select class="input" id="of-${i}" data-i="${i}" data-k="outfit">${OUTFITS.map((o) => html`<option value="${o.id}" ${o.id === l.outfit ? raw("selected") : ""}>${o.name}</option>`)}</select>
           </div>

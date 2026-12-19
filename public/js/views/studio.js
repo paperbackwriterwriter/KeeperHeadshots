@@ -684,7 +684,7 @@ export async function renderStudio(ctx, id) {
             </div>
             <p class="opt-subhead" id="colorsTitle">Studio colors</p>
             <div class="backdrop-colors" role="group" aria-labelledby="colorsTitle">
-            ${BACKDROPS.filter((b) => b.color).map((b) => html`<button type="button" class="opt opt-color" data-backdrop="${b.id}" aria-pressed="false">
+            ${BACKDROPS.filter((b) => b.color && !b.retired).map((b) => html`<button type="button" class="opt opt-color" data-backdrop="${b.id}" aria-pressed="false">
               <span class="sw" style="background:radial-gradient(circle at 42% 34%, ${b.tones[0]}, ${b.tones[1]})"></span>
               <span class="opt-name">${b.name}</span>
               <span class="tick">${icon("check")}</span>

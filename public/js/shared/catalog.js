@@ -142,10 +142,24 @@ export const BACKDROPS = [
     tones: ["#b68f7c", "#86655a"],
   },
   {
+    id: "warm-gray",
+    name: "Warm Gray",
+    blurb: "Solid studio color",
+    color: true,
+    prompt:
+      "a seamless soft, warm mid-grey studio paper backdrop with a gentle greige undertone, smooth and evenly lit, with a soft, subtle glow behind the head; a calm, matte, low-saturation colour with no texture, pattern, visible edges or props",
+    light:
+      "classic studio lighting: a large octabox as the key light, 45 degrees to camera-left and slightly above eye level, with a white reflector camera-right for gentle fill and a soft rim light so the hair and shoulders separate cleanly from the background; the backdrop keeps its true muted colour and casts no colour onto the skin",
+    tones: ["#a29d97", "#77726d"],
+  },
+  // Retired 19 Dec (too close to Studio Gray; owner): no longer offered, but
+  // looks already chosen with it still develop.
+  {
     id: "charcoal",
     name: "Charcoal",
     blurb: "Solid studio color",
     color: true,
+    retired: true,
     prompt:
       "a seamless deep matte charcoal-grey studio paper backdrop, smooth and evenly lit, with a soft, subtle glow behind the head; a calm, matte, low-saturation colour with no texture, pattern, visible edges or props",
     light:
@@ -153,8 +167,8 @@ export const BACKDROPS = [
     tones: ["#55585d", "#2e3033"],
   },
 ];
-export const SCENE_BACKDROPS = BACKDROPS.filter((b) => !b.color);
-export const COLOR_BACKDROPS = BACKDROPS.filter((b) => b.color);
+// The backdrops offered in the pickers (retired ones aren't).
+export const OFFERED_BACKDROPS = BACKDROPS.filter((b) => !b.retired);
 
 export const OUTFITS = [
   { id: "navy-suit", name: "Navy Suit", prompt: "a tailored navy wool suit jacket with notch lapels over a crisp white dress shirt with the collar open (no tie); fitted shoulders and a clean, wrinkle-free drape", colors: ["#1c2a44", "#f3f1ec"] },

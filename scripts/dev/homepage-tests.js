@@ -122,10 +122,12 @@ try {
       await page.keyboard.press("Escape");
       assert.equal(await page.locator("#navToggle").getAttribute("aria-expanded"), "false");
     }
+    // (Owner, 19 Dec: the cycle opens on p1, then the original hero.)
+    assert.match(await page.locator(".sheet-frame img").first().getAttribute("srcset"), /p1-1/);
     await page.locator('[data-set="1"]').click();
     await page.waitForFunction(() => document.querySelector('[data-set="1"]').getAttribute("aria-pressed") === "true");
-    assert.match(await page.locator(".sheet-frame img").first().getAttribute("srcset"), /p1-1/);
-    assert.match(await page.locator(".sheet-frame img").first().evaluate((im) => im.currentSrc), /p1-1/);
+    assert.match(await page.locator(".sheet-frame img").first().getAttribute("srcset"), /hero-1/);
+    assert.match(await page.locator(".sheet-frame img").first().evaluate((im) => im.currentSrc), /hero-1/);
     await page.locator("#heroPause").click();
     assert.equal(await page.locator("#heroPause").getAttribute("aria-label"), "Pause examples");
     await page.locator("#heroPause").click();

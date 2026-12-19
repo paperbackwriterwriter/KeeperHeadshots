@@ -69,7 +69,7 @@ function hair(style, c, back) {
 
 export function portraitSVG(seed, opts = {}) {
   const r = rng(seed);
-  const backdrop = BACKDROPS.find((b) => b.id === opts.backdrop) || pick(r, BACKDROPS);
+  const backdrop = BACKDROPS.find((b) => b.id === opts.backdrop) || pick(r, BACKDROPS.filter((b) => !b.retired));
   const outfit = OUTFITS.find((o) => o.id === opts.outfit) || pick(r, OUTFITS);
   const [skinHi, skinLo] = opts.skin != null ? SKIN[opts.skin % SKIN.length] : pick(r, SKIN);
   const hairColor = opts.hairTone != null ? HAIR[opts.hairTone % HAIR.length] : pick(r, HAIR);

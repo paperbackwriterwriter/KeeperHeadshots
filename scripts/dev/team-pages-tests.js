@@ -531,6 +531,37 @@ try {
     pass("five Remind presses at once send one reminder");
   }
 
+  // Owner, 19 Dec: "Include me" from several tabs with one shoot left opens
+  // the same shoot in every tab (the others said "no shoots left").
+  {
+    const una = await person("Una Tabs");
+    await buy(una.cookie, "starter"); // 3 shoots
+    await post(una.cookie, "/api/team", { name: "Tabco", looks: LOOKS.slice(0, 1) });
+    for (const n of ["x1", "x2"]) assert.ok((await post(una.cookie, "/api/team/invites", { emails: `${n}${t}@example.com` })).j.results[0].ok);
+    assert.equal(await credits(una.cookie), 1);
+    const tabs = await Promise.all(Array.from({ length: 4 }, () => post(una.cookie, "/api/team/me")));
+    assert.deepEqual(tabs.map((r) => r.status), [200, 200, 200, 200], JSON.stringify(tabs.map((r) => r.j.error || r.status)));
+    assert.equal(new Set(tabs.map((r) => r.j.shootId)).size, 1, "one shoot");
+    assert.equal(await credits(una.cookie), 0, "one charge");
+    pass("Include me from several tabs with one shoot left: every tab opens the same shoot");
+  }
+
+  // Owner, 19 Dec: Warm Gray replaces Charcoal in the pickers; looks chosen
+  // with Charcoal still work.
+  {
+    const { BACKDROPS, lookFor } = await import("../../public/js/shared/catalog.js");
+    assert.ok(lookFor("charcoal", "navy-suit") && lookFor("warm-gray", "navy-suit"));
+    assert.ok(BACKDROPS.find((b) => b.id === "charcoal").retired && !BACKDROPS.find((b) => b.id === "warm-gray").retired);
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/`);
+    await page.locator(".step-meta .chip").first().waitFor({ state: "attached" });
+    assert.match(await page.locator(".step-meta").allTextContents().then((x) => x.join(" ")), /\b14 backdrops/);
+    await ctx.close();
+    pass("Warm Gray is offered instead of Charcoal; Charcoal looks still work");
+  }
+
   // A team page with nothing included yet offers "Include me".
   {
     const other = await person("Ola Admin");
