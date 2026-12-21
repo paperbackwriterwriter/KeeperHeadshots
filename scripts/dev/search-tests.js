@@ -11,6 +11,8 @@ ok("'how much does it cost' finds prices", top("how much does it cost").some((t)
 ok("'linkedin' puts the LinkedIn page first", top("linkedin")[0] === "Page: LinkedIn Headshots from Selfies");
 ok("accents don't matter: 'resume' finds the résumé page", top("resume").includes("Page: Résumé & CV Headshots from Selfies"));
 ok("a word's start matches: 'linke'", top("linke").length > 0);
+// QA 21 Dec: the studio colors (and none retired) are findable.
+ok("'slate blue' and 'warm gray' find the looks", top("slate blue").includes("Page: Looks: backdrops and outfits") && top("warm gray").includes("Page: Looks: backdrops and outfits") && !top("charcoal").includes("Page: Looks: backdrops and outfits"), JSON.stringify(top("slate blue")));
 ok("'refund' finds the money-back guarantee", top("refund")[0] === "Page: Money-back guarantee");
 ok("FAQ answers link to their page's FAQ", searchSite("what should a lawyer wear")[0]?.url === "/lawyer-headshots#faq");
 ok("nonsense finds nothing", top("xyzzy plugh").length === 0);

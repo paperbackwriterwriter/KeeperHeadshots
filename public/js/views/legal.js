@@ -6,7 +6,7 @@ import { KEEP_ONE_PRICE, KEEP_ALL_PRICE } from "../shared/catalog.js";
 // Privacy Policy and Terms of Service. Keep these in step with what the code
 // actually does (lib/meta.js, lib/billing.js, lib/store.js, lib/ai.js).
 // Each policy has its own date: change it only when that page's text changes.
-export const LEGAL_UPDATED = "December 17, 2026"; // privacy policy (team reminders: once a day, with a stop link)
+export const LEGAL_UPDATED = "December 21, 2026"; // privacy policy (browser storage list complete)
 export const TERMS_UPDATED = "November 16, 2026";
 
 const mail = html`<a class="link" href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>`;
@@ -87,8 +87,8 @@ export function renderPrivacy({ root }) {
         <li><b>Known-browser cookie:</b> set when you sign in and kept for up to a year, it tells us this browser has signed in to your account before, so strangers guessing passwords from elsewhere can't lock you out. It holds only your account's ID, signed by us.</li>
         <li><b>Account-security cookies:</b> when you create an account, a cookie kept for up to a year records that this browser made it, so opening its confirmation link here doesn't ask whether you created it. While you continue with Google, a cookie of up to 10 minutes ties Google's reply to this browser, and confirming it's you before deleting your account sets one for 5 minutes. They hold only random or signed values, not your details.</li>
         <li><b>Site analytics:</b> we use Vercel Web Analytics to count visits and see which pages are viewed. It doesn't use cookies and doesn't identify you.</li>
-        <li><b>Session storage:</b> the studio saves a couple of small settings in your browser while a shoot is being set up (whether to check photos automatically, and a team invitation you're accepting), and search remembers which FAQ answer to open.</li>
-        <li><b>Local storage:</b> once we've shown you the photo tips for a shoot, your browser remembers it so they aren't shown again.</li>
+        <li><b>Session storage:</b> the studio saves a couple of small settings in your browser while a shoot is being set up (whether to check photos automatically, and a team invitation you're accepting), search remembers which FAQ answer to open, and on some phones the buy page remembers that you chose to pay in the app you're in.</li>
+        <li><b>Local storage:</b> once we've shown you the photo tips for a shoot, your browser remembers it so they aren't shown again; and if we ask whether your email address is typed right and you answer "It's right", your browser remembers that answer for that account and address.</li>
         <li><b>Meta Pixel:</b> we use Meta's advertising tools to find out whether our Facebook and Instagram ads lead to sign-ups and purchases. The Meta Pixel sets cookies in your browser, and our server also tells Meta when you create an account, start a checkout or buy a package. It sends a scrambled (hashed) version of your email address and account ID, your IP address and browser details. Meta uses this to measure and improve our ads, and may use it to show you ads.</li>
       </ul>
       <p>Under some US state privacy laws, this use of Meta's tools may count as "sharing" personal information or "targeted advertising." You can opt out in any of these ways:</p>

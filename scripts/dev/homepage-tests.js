@@ -197,6 +197,18 @@ try {
     await context.close();
   }
   // Meta's browser SDK loads for visitors from an ad (fbclid) and on sign-up
+  // QA 21 Dec: the prerendered home footer shows the browser's year, not the build's.
+  {
+    const context = await contextFor({ width: 1280, adVisitor: false });
+    const page = await context.newPage();
+    await page.clock.install({ time: new Date("2027-01-02T12:00:00Z") });
+    await page.goto(BASE + "/");
+    await page.locator(".hero h1").waitFor();
+    await page.waitForFunction(() => /2027/.test(document.querySelector("footer .footer-base span")?.textContent || ""), null, { timeout: 5000 });
+    pass("the home footer shows the current year after the new year");
+    await context.close();
+  }
+
   // and checkout; an ordinary visitor's homepage visit never fetches it.
   {
     const context = await contextFor({ width: 1280, adVisitor: false });

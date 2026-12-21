@@ -304,6 +304,9 @@ export function renderLanding({ root, hydrate = false }) {
   ${footer()}`.v;
   // Keep the server-rendered headline and images on first load. Only the
   // signed-in destinations need updating before attaching page behavior.
+  // (The prerendered footer's year is the year it was built: QA 21 Dec.)
+  const year = hydrate && root.querySelector("footer .footer-base span");
+  if (year) year.textContent = `© ${new Date().getFullYear()} Keeper Headshots`;
   if (hydrate && state.user) {
     root.querySelectorAll('a[href="/signup"][data-link]').forEach((a) => a.setAttribute("href", cta));
     // The server's copy is the signed-out page: its footer has no "Your shoots".

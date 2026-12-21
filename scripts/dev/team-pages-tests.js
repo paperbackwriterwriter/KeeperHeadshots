@@ -543,7 +543,16 @@ try {
     assert.deepEqual(tabs.map((r) => r.status), [200, 200, 200, 200], JSON.stringify(tabs.map((r) => r.j.error || r.status)));
     assert.equal(new Set(tabs.map((r) => r.j.shootId)).size, 1, "one shoot");
     assert.equal(await credits(una.cookie), 0, "one charge");
-    pass("Include me from several tabs with one shoot left: every tab opens the same shoot");
+    // QA 21 Dec: other refusals answer at once (no wait for another tab).
+    const vic = await person("Vic Owes");
+    await buy(vic.cookie, "starter");
+    await post(vic.cookie, "/api/team", { name: "Oweco", looks: LOOKS.slice(0, 1) });
+    await users.update(vic.user.id, (u) => void (u.creditsOwed = 1));
+    const t0 = Date.now();
+    const owed = await post(vic.cookie, "/api/team/me");
+    assert.equal(owed.j.code, "seats_unpaid", JSON.stringify(owed.j));
+    assert.ok(Date.now() - t0 < 1000, `answered in ${Date.now() - t0} ms`);
+    pass("Include me from several tabs with one shoot left: every tab opens the same shoot; other refusals answer at once");
   }
 
   // Owner, 19 Dec: Warm Gray replaces Charcoal in the pickers; looks chosen

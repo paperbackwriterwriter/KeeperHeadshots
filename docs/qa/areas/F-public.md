@@ -197,4 +197,12 @@ All area F items pass or are known (13 pages, 6 landing pages, legal, contact, b
 | F-N19 | The prerendered pages match production: run the prerender with Google sign-in set up (the script now stops otherwise); /signup keeps "Continue with Google" (it had been dropped by the 20 Nov prerender; fixed 2 Dec); /blog holds no articles (hardening-tests). |
 | F-N20 | Legacy /blog?post=<unknown> and /blog/<unknown> give the blog 404 page with the latest articles. |
 | F-N21 | The footer year (F9) shows on 1 Jan: re-run the prerender before then, or fix F9. |
+| F-N22 | The sitemap `/` lastmod is on or after the last commit that changed `/` in lib/prerendered.js. | sitemap.xml vs git log | 21 Dec: fixed (2026-12-19) |
+| F-N23 | The home "N backdrops" chip equals the offered backdrops (retired Charcoal excluded); retired backdrops appear nowhere public (pickers, home, search, llms.txt, articles). | catalog.js, landing, search | OK 21 Dec |
+| F-N24 | The hero's server HTML (pair, sheet, polaroid, circle, score) follows HERO_SETS[0] (p1 since 19 Dec), and the rotation goes in HERO_SETS order. | homepage-tests | OK 21 Dec |
+| F-N25 | Site search finds every offered backdrop and outfit name (studio colors from the catalog). | search-tests | 21 Dec: fixed |
+| F-N26 | The privacy policy's browser-storage list covers every sessionStorage/localStorage key in public/js. | grep + legal.js | 21 Dec: fixed (kh-pay-here, kh-typo-ok); policy dated 21 Dec |
+| F-N27 | Year rollover: with the browser clock in the next year, the hydrated home footer (prerendered) and every page show the new year. | homepage-tests (clock) | 21 Dec: fixed |
+| F-N28 | Each new article's Keeper paragraph matches the product (photo-check criteria, glasses rule, formats, what the team admin sees); repeated boilerplate flagged. | read | open questions 21 Dec |
+| F-N29 | Size and resolution numbers in articles match the real output size of a downloaded headshot. | owner check | open question 21 Dec |
 Notes: the Soro embed code path, its looser content policy and the daily blog cron were removed on 2 Dec (owner's decision), and the first article got its own cover the same day. Still open: the site's own articles have no "modified" date for later edits (owner: not now).

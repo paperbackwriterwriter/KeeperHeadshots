@@ -1887,6 +1887,8 @@ app.post("/api/team/me", requireUser, async (req, res) => {
       // Another tab included them at the same moment (a duplicate, or that
       // tab used the last shoot): that one's row is used, once it's saved
       // (owner, 19 Dec; it can land a moment after its shoot was taken).
+      // Other refusals answer at once (QA 21 Dec).
+      if (!["invite_dup", "no_shoots_left"].includes(err.code)) throw err;
       for (let i = 0; i < 6 && !inv; i++) {
         if (i) await new Promise((r) => setTimeout(r, 250));
         inv = open(await teams.getTeam(req.user.teamId));
