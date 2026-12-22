@@ -43,7 +43,7 @@ export function renderAuth({ root, navigate }, mode) {
   const chosen = isUp ? PACKAGES.find((p) => new RegExp(`^/app/buy/${p.id}(?:[?#]|$)`).test(dest)) : null;
   const googleHref = `/api/auth/google?mode=${isUp ? "signup" : "signin"}${next ? `&next=${encodeURIComponent(next)}` : ""}`;
 
-  const mosaic = ["strip-1", "hero-2", "strip-2", "rv-2", "strip-3", "hero-4", "strip-4", "rv-3", "hero-7", "strip-5", "hero-1", "strip-6", "rv-1", "strip-7", "hero-6", "hero-9"].map((id) => example(id, 360));
+  const mosaic = ["strip-1", "p1-6", "strip-2", "rv-2", "strip-3", "p1-4", "strip-4", "rv-3", "p1-7", "strip-5", "p1-1", "strip-6", "rv-1", "strip-7", "p1-2", "p1-9"].map((id) => example(id, 360));
 
   root.innerHTML = html`
   <main id="main" class="auth">
