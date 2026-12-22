@@ -24,14 +24,23 @@ export function aiBanner() {
 // address, with a way to change it (owner, 9 Dec). "It's right" hides it in
 // this browser for that address. Marked data-typo-banner so app.js removes it
 // once the address is confirmed or changed.
-const typoKey = (u) => `kh-typo-ok:${u.id}:${u.email}`;
+// Keyed by account only; the value is a short fingerprint of the address,
+// so no email address is kept in the browser (owner, 22 Dec).
+const typoKey = (u) => `kh-typo-ok:${u.id}`;
+const typoMark = (email) => {
+  let h = 2166136261;
+  for (const c of String(email || "").toLowerCase()) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0;
+  return h.toString(36);
+};
 export function emailTypoBanner() {
   const u = state.user;
   if (!u || u.demo || u.mailboxConfirmed !== false) return "";
   const fix = emailSuggestion(u.email);
   if (!fix) return "";
   try {
-    if (localStorage.getItem(typoKey(u))) return "";
+    // (Earlier answers were stored under a key holding the address: dropped.)
+    for (const k of Object.keys(localStorage)) if (k.startsWith(`${typoKey(u)}:`)) localStorage.removeItem(k);
+    if (localStorage.getItem(typoKey(u)) === typoMark(u.email)) return "";
   } catch {}
   return html`<div class="banner banner-warn" data-typo-banner role="region" aria-label="Check your email address">${icon("mail")}<div><b>Is your email address right?</b>Your account uses <span style="overflow-wrap:anywhere">${u.email}</span>. Did you mean <span style="overflow-wrap:anywhere">${fix}</span>? Until it's fixed, we can't send you anything, including receipts and codes.<div class="banner-actions"><a class="btn btn-flash btn-sm" href="/app/account?change=email" data-link>Change my email</a><button class="btn btn-ghost btn-sm" type="button" data-typo-ok>It's right</button></div></div></div>`;
 }
@@ -39,7 +48,7 @@ document.addEventListener("click", (e) => {
   const ok = e.target.closest?.("[data-typo-ok]");
   if (!ok || !state.user) return;
   try {
-    localStorage.setItem(typoKey(state.user), "1");
+    localStorage.setItem(typoKey(state.user), typoMark(state.user.email));
   } catch {}
   ok.closest("[data-typo-banner]")?.remove();
 });

@@ -325,6 +325,9 @@ try {
       await p2.locator("main h1").waitFor();
       await p2.waitForTimeout(300);
       assert.equal(await p2.locator("[data-typo-banner]").count(), 0, "\"It's right\" is remembered");
+      // (Owner, 22 Dec: no email address is kept in the browser.)
+      const stored = await p2.evaluate(() => JSON.stringify(Object.entries(localStorage)));
+      assert.doesNotMatch(stored, /@/, stored);
       await ctx2.close();
       const fine = await person({ verified: false });
       const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 } });
