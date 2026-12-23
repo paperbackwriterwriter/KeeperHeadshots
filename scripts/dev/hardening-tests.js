@@ -283,8 +283,11 @@ if (process.env.DATA_DIR) {
 {
   const og = async (p) => /<meta property="og:image" content="([^"]+)"/.exec(await (await fetch(B + p)).text())?.[1];
   const [re, contact] = [await og("/real-estate-headshots"), await og("/contact")];
-  ok("landing pages have their own preview image", re?.endsWith("/og/real-estate.png") && contact?.endsWith("/og.png"), `${re} ${contact}`);
-  const img = await fetch(B + "/og/real-estate.png");
+  ok("landing pages have their own preview image", re?.endsWith("/og/real-estate.png?v=re-1.re-3") && contact?.endsWith("/og.png"), `${re} ${contact}`);
+  // The address names the examples, so a new example picture is fetched fresh by the CDN and social sites.
+  const home = await og("/");
+  ok("the home preview image's address changes with its examples", home?.endsWith("/og/home.png?v=p1-6.strip-3"), home);
+  const img = await fetch(B + "/og/real-estate.png?v=re-1.re-3");
   const buf = Buffer.from(await img.arrayBuffer());
   ok("the preview image renders at 1200×630", img.status === 200 && img.headers.get("content-type") === "image/png" && buf.readUInt32BE(16) === 1200 && buf.readUInt32BE(20) === 630, `${img.status} ${buf.length}`);
   ok("unknown preview images are 404", (await fetch(B + "/og/nothing.png")).status === 404 && (await fetch(B + "/og/constructor.png")).status === 404 && (await fetch(B + "/og/toString.png")).status === 404);
