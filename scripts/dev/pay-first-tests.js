@@ -79,6 +79,8 @@ const t = Date.now();
   const d = reminderEmail({ kind: "develop", name: "Pat", link: "L", pricing: "P", unsubscribe: "U", needsPackage: true });
   const tm = reminderEmail({ kind: "develop", name: "Pat", link: "L", pricing: "P", unsubscribe: "U", team: true });
   ok("a team member's develop reminder doesn't ask them to pick looks (the admin did)", /team's looks are already chosen/.test(tm.text) && !/Pick your looks|Choose my looks/.test(tm.text + tm.html) && /Develop my headshots/.test(tm.html), tm.text);
+  const solo = reminderEmail({ kind: "develop", name: "Pat", link: "L", pricing: "P", unsubscribe: "U" });
+  ok("a team member's develop reminder doesn't promise to be the only one (the admin can remind them too)", /team admin may also remind you/.test(tm.text + tm.html) && !/only reminder we'll send/.test(tm.text) && /only reminder we'll send about this shoot\./.test(solo.text), tm.text);
   ok("a checked-but-unpaid reminder invites them to choose a package", /choose a package/i.test(d.subject + d.text) && d.html.includes('href="P"') && !FREE_WORDS.test(d.subject + d.text + d.html), d.subject);
   const o = offerEmail({ name: "Pat Lee", code: "HELLO10", discount: "10% off", link: "P", pricing: "P", usedFree: false, unsubscribe: "U" });
   ok("the owner's offer to someone who never developed invites them to choose a package", /choose a package/i.test(o.text) && !FREE_WORDS.test(o.subject + o.text + o.html), o.subject);

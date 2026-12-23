@@ -333,12 +333,30 @@ try {
       const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 } });
       await ctx3.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
       await ctx3.addCookies([{ name: "ahg_session", value: fine.cookie.slice("ahg_session=".length), url: BASE }]);
+      // Answers saved the old way (the address in the key) go, even when no banner shows.
+      await ctx3.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("kh-typo-ok:usr_other:someone@yahoo.con", "1"); } });
       const p3 = await ctx3.newPage();
       await p3.goto(`${BASE}/app`);
       await p3.locator("main h1").waitFor();
       await p3.waitForTimeout(300);
       assert.equal(await p3.locator("[data-typo-banner]").count(), 0, "no banner for an ordinary address");
+      const stored3 = await p3.evaluate(() => JSON.stringify(Object.entries(localStorage)));
+      assert.doesNotMatch(stored3, /@/, stored3);
       await ctx3.close();
+      // An old-style "It's right" for this account and address is carried over.
+      const typo2 = await users.create({ id: id("usr"), name: "Typo QA", email: `typo2${tag}@yahoo.con`, createdAt: new Date().toISOString(), emailVerified: false, password: await hashPassword("password123") });
+      const ctx4 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      await ctx4.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+      await ctx4.addCookies([{ name: "ahg_session", value: cookieFor(typo2).slice("ahg_session=".length), url: BASE }]);
+      await ctx4.addInitScript(([k]) => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem(k, "1"); } }, [`kh-typo-ok:${typo2.id}:${typo2.email}`]);
+      const p4 = await ctx4.newPage();
+      await p4.goto(`${BASE}/app`);
+      await p4.locator("main h1").waitFor();
+      await p4.waitForTimeout(300);
+      assert.equal(await p4.locator("[data-typo-banner]").count(), 0, "an earlier \"It's right\" still counts");
+      const stored4 = await p4.evaluate(() => JSON.stringify(Object.entries(localStorage)));
+      assert.doesNotMatch(stored4, /@/, stored4);
+      await ctx4.close();
       pass("a mistyped, unconfirmed address is flagged after sign-in, opens the change form, and can be dismissed");
     } finally {
       await browser.close();

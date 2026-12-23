@@ -36,7 +36,7 @@ Existing suites run against my stack: cleanup 14/14, backup 19/19, backup-retry 
 | E22 | Ready email: once per shoot, not for samples, demo, a deleting account, or an unconfirmed address that hasn't paid | code read + suites (verification-delivery, durable) | OK |
 | E23 | Ready email: shoot name only to an inbox the account has proved is its own (ownsMailbox) | code read | OK |
 | E24 | Ready email variants (graded/ungraded, preview, 1 or many) | render | G7-09 (cosmetic: "Download them" for 1 headshot) |
-| E25 | Ready email preview prices $8.99 / $14.99 against PREVIEW_OFFERS | render + catalog | OK |
+| E25 | Ready email preview prices against PREVIEW_OFFERS (sale: $4.50 / $7.50, full $8.99 / $14.99) | render + catalog | OK (23 Dec) |
 | E26 | Owner alert email (lib/alert.js): batching, Node warnings skipped, subject and text | live (3 alerts during suite runs) + alert suite | OK |
 | E27 | Alert limits 4 an hour / 10 a day "across all servers" | script with 8 module instances | **G7-04** |
 | E28 | Showcase notification to the owner: only on first offer, plain text, cleaned name, review link /app/showcase | live mock-mail + code read | OK |
@@ -148,6 +148,19 @@ All 93 earlier items re-checked on 4 Dec against d8a17d8 (OK unless noted below;
 - **G4-2** (low, resolved 4 Dec at the owner's choice: the 22 articles and their covers were copied into the site, lib/soro-posts.js and public/blog-covers/, verified identical to the live pages): lib/backup.js PREFIXES has no blog/, so the 22 stored Soro articles (blog/index.json, blog/posts/*, blog/img/*) are in no backup; with Soro discontinued they can't be fetched again.
 - **G4-3** (low, docs, fixed 4 Dec): README said "at most two reminders per account, ever" and "never to unconfirmed"; the code sends up to four kinds (develop, checkout or buy, start, review), and develop, start and review also to paying unconfirmed customers. Also fixed: coverage.md still listed the blog sync among scheduled jobs; server.js cron comments.
 
+### Added at the nightly re-check of 23 Dec 2026
+
+| # | Item | How | Result |
+|---|---|---|---|
+| G-N22 | Team reminder email (POST /api/team/invites/:id/remind): current address, Reply-To the admin, stop link + List-Unsubscribe(-Post) + postal address in HTML and text, names escaped, 4 parallel requests send one email, counts toward the 3-a-day invite-mail limit, remindersOff 409, not for the admin's own row / open invite / deleted member | live script + mock mail | OK |
+| G-N23 | Team reminder stage wording (joined / uploading / checked); a checked set under MIN_CHECK_SCORE doesn't say "press Develop"; "about 15 minutes" matches the studio | render + code | OK |
+| G-N24 | Email-change code email: only to the new address, code masked in the log, "24 hours" = EMAIL_CHANGE_TTL_MS, link /app/account, no code if another account holds the address | live + email-change-tests | OK |
+| G-N25 | "Your email was changed" notice: only to the old address and only if it was confirmed; new address escaped and wraps at 320 px | live + render | OK |
+| G-N26 | Every email at 320 and 375 px, light and dark emulation, with 80-character unbroken user values: nothing overflows | render + Playwright | OK |
+| G-N27 | A team member's daily develop reminder doesn't promise to be the only one, since the admin can also remind them | pay-first-tests | Fixed 23 Dec (G1223-1) |
+| G-N28 | The backup snapshot covers prefixes added since 4 Dec (teams/gone/, users/deleted/, cancelled/reviews/) | key templates + snapshot | OK (G7-05 still open) |
+| G-N29 | The privacy policy's email-provider list names every customer email | legal.js | Note: the "your email was changed" notice falls under account emails, not named |
+
 ## 2. Findings
 
 **G7-01 (medium, bug): the preview "buy" reminder quotes the old package price.**
@@ -201,3 +214,4 @@ Counts: 69 items checked (39 email, 30 job). Findings: 0 high, 2 medium (G7-01, 
 - **G17-5** (low, fixed 20 Nov at the owner's request: removing a review writes cancelled/reviews/<uid>.json {at}; recordErased skips an older backed-up review; backup-tests): a restore from backup brings back a review the customer deleted, or one removed by a refund (only deleted accounts are guarded). Fix: an erasure marker on review removal, checked by recordErased.
 - **G17-6** (low, fixed 20 Nov at the owner's request: each cleanup step is guarded and named in failedSteps; the cron route gives cleanup, takeovers and reminders each a hard stop (175/35/70 s + 10 s) and always runs all three; cleanup budget 150 s; reminder- and cleanup-tests): one timed-out storage call in the cleanup's listing steps stops that day's takeover resume and reminders (server.js cleanup route has no catch around runCleanup; lib/cleanup.js steps unguarded). Fix: catch runCleanup like the next two steps; guard each step.
 Unverified (17 Nov): a timed-out team read counts a seat as paid in the develop nudge; the review clock follows the shoot's updatedAt; reviewSkipReason doubles nightly shoot reads; a non-410 claim error stops the whole offer send (as G7-02); a backup night could pass 300 s on a very slow store.
+- **G1223-1** (low, fixed 23 Dec): a team member's develop reminder said "This is the only reminder we'll send about this shoot", but the team admin can send reminders too (since 17 Dec). The team version now says it's the only automatic one and the admin may also remind them. Test: pay-first-tests.

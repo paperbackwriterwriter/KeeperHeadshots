@@ -32,14 +32,26 @@ const typoMark = (email) => {
   for (const c of String(email || "").toLowerCase()) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0;
   return h.toString(36);
 };
+// Answers saved before 22 Dec sit under "kh-typo-ok:<id>:<address>": the
+// signed-in account's matching answer is carried over, and every such key
+// (any account in this browser, whether or not the banner shows) is removed.
+function dropOldTypoKeys(u) {
+  try {
+    for (const k of Object.keys(localStorage)) {
+      if (!/^kh-typo-ok:[^:]+:/.test(k)) continue;
+      if (k.toLowerCase() === `${typoKey(u)}:${u.email || ""}`.toLowerCase()) localStorage.setItem(typoKey(u), typoMark(u.email));
+      localStorage.removeItem(k);
+    }
+  } catch {}
+}
 export function emailTypoBanner() {
   const u = state.user;
-  if (!u || u.demo || u.mailboxConfirmed !== false) return "";
+  if (!u) return "";
+  dropOldTypoKeys(u);
+  if (u.demo || u.mailboxConfirmed !== false) return "";
   const fix = emailSuggestion(u.email);
   if (!fix) return "";
   try {
-    // (Earlier answers were stored under a key holding the address: dropped.)
-    for (const k of Object.keys(localStorage)) if (k.startsWith(`${typoKey(u)}:`)) localStorage.removeItem(k);
     if (localStorage.getItem(typoKey(u)) === typoMark(u.email)) return "";
   } catch {}
   return html`<div class="banner banner-warn" data-typo-banner role="region" aria-label="Check your email address">${icon("mail")}<div><b>Is your email address right?</b>Your account uses <span style="overflow-wrap:anywhere">${u.email}</span>. Did you mean <span style="overflow-wrap:anywhere">${fix}</span>? Until it's fixed, we can't send you anything, including receipts and codes.<div class="banner-actions"><a class="btn btn-flash btn-sm" href="/app/account?change=email" data-link>Change my email</a><button class="btn btn-ghost btn-sm" type="button" data-typo-ok>It's right</button></div></div></div>`;
