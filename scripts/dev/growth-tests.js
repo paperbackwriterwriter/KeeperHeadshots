@@ -156,6 +156,8 @@ const t = Date.now();
   ok("an owner's purchase sends nothing to Meta (no checkout or purchase event, no Pixel event id)", !oc.eventId && oconf.granted && !oconf.eventId && oconf.charged === true && !metaIds.includes(`purchase_${ownerSid}`) && !metaIds.includes(`checkout_${ownerSid}`), JSON.stringify({ co: oc.eventId, conf: oconf.eventId }));
   const stranger = await f("/api/owner/funnel");
   ok("only owners can see the funnel", stranger.status === 404, String(stranger.status));
+  const funnelCode = (await import("node:fs")).readFileSync(new URL("../../public/js/views/funnel.js", import.meta.url), "utf8");
+  ok("the analytics link (it names the Vercel account) comes only from the owner's funnel answer, not the public page code", /^https:\/\/vercel\.com\//.test(before.analyticsUrl || "") && !/vercel\.com\//.test(funnelCode), before.analyticsUrl);
 }
 
 const passed = results.filter(Boolean).length;

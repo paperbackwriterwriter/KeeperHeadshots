@@ -318,6 +318,9 @@ try {
       await p2.locator("#emailChange").waitFor({ state: "visible" });
       assert.equal(await p2.evaluate(() => document.activeElement.id), "newEmail", "the change form opens");
       assert.equal(new URL(p2.url()).search, "", "the opening parameter is removed");
+      // The team page offers the fix too: its code can't reach a mistyped address (owner, 25 Dec).
+      await p2.goto(`${BASE}/app/team`);
+      await p2.locator("[data-typo-banner]").waitFor();
       await p2.goto(`${BASE}/app/new`);
       await p2.locator("[data-typo-banner]").waitFor();
       await p2.focus("[data-typo-ok]");

@@ -1239,8 +1239,26 @@ export async function renderStudio(ctx, id) {
       const list = ordered;
       current = Math.max(0, list.findIndex((t) => t.id === shotId));
       drawLb();
-      if (!lb.open) lb.showModal();
+      if (!lb.open) {
+        // An entry for the viewer, so a phone's Back button closes it
+        // instead of leaving the page (owner, 25 Dec).
+        try {
+          history.pushState({ ...history.state, lb: true }, "");
+        } catch {}
+        lb.showModal();
+      }
     };
+    let closedByBack = false;
+    const onBack = () => {
+      if (!lb.isConnected) return removeEventListener("popstate", onBack);
+      if (lb.open) ((closedByBack = true), lb.close());
+    };
+    addEventListener("popstate", onBack);
+    // Closed another way (X, Escape, a tap outside): drop the viewer's entry.
+    lb.addEventListener("close", () => {
+      if (!closedByBack && history.state?.lb) history.back();
+      closedByBack = false;
+    });
     const drawLb = () => {
       const t = ordered[current];
       const g = grade(t);

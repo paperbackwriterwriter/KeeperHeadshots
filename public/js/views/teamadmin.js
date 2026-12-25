@@ -2,7 +2,7 @@ import { $, $$, html, raw, icon, api, state, toast, busy, media, squareMedia, si
 import { BACKDROPS, OUTFITS, MAX_LOOKS, PACKAGES } from "../shared/catalog.js";
 import { downloadAll } from "./format.js";
 import { portraitDataURL } from "../shared/portrait.js";
-import { planBanner, confirmOnReturn } from "./dashboard.js";
+import { planBanner, confirmOnReturn, emailTypoBanner } from "./dashboard.js";
 
 // /app/team: a team admin sets the team's look, invites colleagues by email
 // (each invite uses one of their shoots) and collects each person's chosen
@@ -75,6 +75,8 @@ export async function renderTeamAdmin({ root, navigate }) {
     if (data.user) state.user = data.user; // a lapsed invitation may just have handed a shoot back
     return data;
   };
+  // Something on screen, announced as loading, while the team loads (H1225-7).
+  if (!disposed) root.innerHTML = html`<main id="main" class="container app-main"><div class="loading-page" aria-busy="true" aria-label="Loading your team"><p class="eyebrow">Team headshots</p><div class="skel" style="height:56px;width:min(520px,90%)"></div><div class="skel" style="height:320px;border-radius:18px"></div></div></main>`.v;
   try {
     await load();
   } catch (err) {
@@ -93,7 +95,8 @@ export async function renderTeamAdmin({ root, navigate }) {
   // An unconfirmed email gets the banner with the 6-digit code box.
   const lockBanner = () => {
     const locked = lockedNow();
-    return locked === "email" ? planBanner("blocked") : locked ? html`<div class="banner banner-warn">${icon("info")}<div>${locked}</div></div>` : "";
+    // A likely mistyped address can't get the code: offer to fix it (owner, 25 Dec).
+    return html`${locked ? emailTypoBanner() : ""}${locked === "email" ? planBanner("blocked") : locked ? html`<div class="banner banner-warn">${icon("info")}<div>${locked}</div></div>` : ""}`;
   };
 
   function paintSetup(team) {

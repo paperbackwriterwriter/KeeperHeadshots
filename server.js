@@ -2638,7 +2638,9 @@ app.get("/api/owner/funnel", requireUser, async (req, res) => {
   if (planFor(req.user).tier !== "owner") return res.status(404).json({ error: "Not found" });
   const days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
   res.set("Cache-Control", "no-store");
-  res.json(await funnelReport(days));
+  // (The analytics link names the Vercel account, so it's sent to the owner
+  // only, not kept in the public page code: owner, 25 Dec.)
+  res.json({ ...(await funnelReport(days)), analyticsUrl: "https://vercel.com/christianswebsites/keeperheadshots/analytics" });
 });
 
 // Owner: recent customer shoots and how each went (lib/outreach.js).

@@ -151,12 +151,12 @@ Re-checked 7 Dec against 6449b17: 445 loads (47 states at 320/390/1280, light an
 | H-N118 | Dashboard "New shoot" card at 1280 (normal / wide / none) and after Show more | Playwright | OK (Show more focus is H8-01) |
 | H-N119 | Pinned bars (photo check, upload, Develop): nothing focused or tapped under a bar, bars don't cover their buttons at 200% text | Playwright + paid-screens-tests | OK |
 | H-N120 | Results download row: best pick, LinkedIn photo, All N ZIP (name, label, toast), offline says so, a photo failing, card downloads follow the shape and keep 44 px at 200% text | paid-screens-tests | Fixed 25 Dec (H1225-2, H1225-6) |
-| H-N121 | Phone viewer bar: Prev / download or keep / Next at 390 and 844x390, swipe; Back with the viewer open | Playwright | Owner question (H1225-8) |
+| H-N121 | Phone viewer bar: Prev / download or keep / Next at 390 and 844x390, swipe; Back with the viewer open | Playwright | Fixed 25 Dec (H1225-8) |
 | H-N122 | Developing wait text: 36+ character address at 320 px and at 200% text; no email promise for unconfirmed, sample or demo accounts | paid-screens-tests | Fixed 25 Dec (H1225-1) |
 | H-N123 | Studio colors in the looks picker: group name, keyboard choice sets aria-pressed and the "Editing look" line; retired Charcoal only in a team select already using it | Playwright | OK |
 | H-N124 | Join page: look cards, auto-accept after sign-up or sign-in from the link, "already joined" signed out, ended-link headings, focus | Playwright + team-pages-tests | OK |
-| H-N125 | Slow first load of each signed-in page through an in-app link (API delayed 3 s): something on screen and announced as busy | Playwright route delay | Open (H1225-7: team page blank) |
-| H-N126 | Lock and confirm wording for a mistyped, unconfirmed address on the team page and in plan banners points to changing the email | Playwright | Open (H1225-9, owner question) |
+| H-N125 | Slow first load of each signed-in page through an in-app link (API delayed 3 s): something on screen and announced as busy | Playwright route delay | Fixed 25 Dec (H1225-7) |
+| H-N126 | Lock and confirm wording for a mistyped, unconfirmed address on the team page and in plan banners points to changing the email | Playwright | Fixed 25 Dec (H1225-9) |
 
 ## 2. Findings
 
@@ -264,7 +264,8 @@ Note: the working tree has uncommitted changes in lib/*.js, public/js/app.js and
 - **H1225-4** (low, fixed 25 Dec): the header's tooltip kept the old address after an email change. Test: email-change-tests.
 - **H1225-5** (low, fixed 25 Dec): "It's right" on the email banner dropped focus to the page body. Focus goes to the heading. Test: email-change-tests.
 - **H1225-6** (low, fixed 25 Dec): "All N ZIP" offline fired separate downloads and said the headshots were downloaded. It now says the person seems to be offline. Test: paid-screens-tests.
-- **H1225-7** (low, open): the team page shows only the header while it loads (no skeleton, no aria-busy).
-- **H1225-8** (low, owner question): Back with the photo viewer open leaves the shoot page instead of closing the viewer.
-- **H1225-9** (low, owner question): the team page tells a mistyped, unconfirmed address to enter the code from our email, which can't arrive; no change-email link there.
+- **H1225-7** (low, fixed 25 Dec at the owner's request): the team page showed only the header while it loaded; it now shows a placeholder announced as loading. Test: team-pages-tests.
+- **H1225-8** (low, fixed 25 Dec at the owner's request): Back with the photo viewer open left the shoot page; the viewer now has its own history entry, so Back closes it, and closing it another way removes the entry. Test: paid-screens-tests.
+- **H1225-9** (low, fixed 25 Dec at the owner's request): the team page told a mistyped, unconfirmed address to enter a code that can't arrive; it now shows the "Is your email address right?" banner with Change my email. Test: email-change-tests.
+- **H1225-10** (low, fixed 25 Dec at the owner's request): the owner funnel page's code named the Vercel account in its analytics link; the link now comes only from the owner's funnel answer. Test: growth-tests.
 Re-confirmed open 25 Dec: H8-01, H8-04 (also "Invite again"), H8-06, H8-11, H8-12, item 105.

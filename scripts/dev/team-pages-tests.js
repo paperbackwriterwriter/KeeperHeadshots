@@ -263,7 +263,16 @@ try {
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
     await ctx.addCookies([{ name: "ahg_session", value: admin.cookie.split("=").slice(1).join("="), url: BASE }]);
     const page = await ctx.newPage();
-    await page.goto(`${BASE}/app/team`);
+    // While the team loads, the page shows a placeholder announced as busy (H1225-7).
+    await page.goto(`${BASE}/app`);
+    await page.locator("main h1").waitFor();
+    let release;
+    const held = new Promise((r) => (release = r));
+    await page.route(/\/api\/team$/, async (route) => (await held, route.continue().catch(() => {})), { times: 1 });
+    await page.evaluate(() => { const a = document.createElement("a"); a.href = "/app/team"; a.dataset.link = ""; document.body.appendChild(a); a.click(); });
+    await page.locator('.loading-page[aria-busy="true"][aria-label="Loading your team"]').waitFor();
+    assert.match(await page.locator('.loading-page[aria-label="Loading your team"]').textContent(), /Team headshots/);
+    release();
     await page.locator(".team-members").waitFor();
     const order = await page.locator(".team-member b").allInnerTexts();
     assert.equal(order.at(-1), old, `ended last: ${order}`);

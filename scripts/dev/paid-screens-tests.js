@@ -228,6 +228,19 @@ try {
     // The viewer: the download pinned at the bottom; swipe for the next.
     await page.locator("[data-open]").first().click();
     await page.locator(".lb-quick").waitFor();
+    // A phone's Back closes the viewer and stays on the shoot (owner, 25 Dec).
+    const shootUrl = page.url();
+    await page.goBack();
+    await page.waitForFunction(() => !document.querySelector("#lb")?.open);
+    assert.equal(page.url(), shootUrl, "Back closed the viewer, not the page");
+    assert.equal(await page.locator("#dlAll").count(), 1, "still on the results");
+    // Closed with its X, the viewer leaves no extra Back step behind.
+    await page.locator("[data-open]").first().click();
+    await page.locator(".lb-quick").waitFor();
+    await page.click("#lbClose");
+    await page.waitForFunction(() => !history.state?.lb);
+    await page.locator("[data-open]").first().click();
+    await page.locator(".lb-quick").waitFor();
     assert.ok(await inView(page, ".lb-quick a[download], .lb-quick [data-keep]"), "the viewer's download is on screen");
     const frameText = () => page.locator(".lb-side .eyebrow").innerText();
     const before = await frameText();
