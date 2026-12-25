@@ -205,6 +205,25 @@ try {
     assert.equal(entries, frames * 2, `${entries} entries for ${frames} frames, portrait and square`);
     assert.ok(zip.includes(Buffer.from("portraits/headshot-01.jpg")) && zip.includes(Buffer.from("squares/headshot-01-square.jpg")));
     pass("results on a phone: downloads first, LinkedIn photo, Top/Good/Weaker, a download per card, All as one ZIP");
+    // Offline, "All" says so instead of claiming the headshots were saved (H1225-6).
+    await page.locator(".toast", { hasText: /downloaded/ }).waitFor({ state: "detached", timeout: 15000 });
+    await context.setOffline(true);
+    await page.click("#dlAll");
+    await page.locator(".toast", { hasText: /offline/ }).waitFor();
+    assert.equal(await page.locator(".toast", { hasText: /downloaded/ }).count(), 0, "no success message offline");
+    await context.setOffline(false);
+    // At 200% text the card download keeps its round 44 px target (H1225-2).
+    await page.addStyleTag({ content: "html{font-size:200%}" });
+    const dl = await page.locator(".proof .proof-dl").first().boundingBox();
+    assert.ok(dl.width >= 44 && dl.height >= 44, `card download ${dl.width}x${dl.height}`);
+    await page.addStyleTag({ content: "html{font-size:100%}" });
+    // The developing wait text wraps a long address at 320 px (H1225-1).
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.evaluate(() => document.querySelector("main").insertAdjacentHTML("afterbegin", '<div class="develop-head" id="zzDev"><div><h1 class="display h-1">Developing your headshots</h1><p class="lede" id="devSub">Usually ready within 15 minutes. You can close this page; your headshots keep developing, and we\'ll email christopher.vanderberg@accenture.com when they\'re ready.</p></div><div><button class="btn">Back to shoots</button></div></div>'));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scrolling: ${await page.evaluate(() => document.documentElement.scrollWidth)}`);
+    await page.evaluate(() => document.getElementById("zzDev").remove());
+    await page.setViewportSize({ width: 412, height: 915 });
+    pass("results: offline ZIP says so, card download keeps its size at 200% text, a long address wraps in the developing text");
 
     // The viewer: the download pinned at the bottom; swipe for the next.
     await page.locator("[data-open]").first().click();

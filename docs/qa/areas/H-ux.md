@@ -139,6 +139,25 @@ Re-checked 7 Dec against 6449b17: 445 loads (47 states at 320/390/1280, light an
 | 111 | Looks: remove a look by keyboard | keyboard | focus to the h1, acceptable |
 | 112 | Shoot and team page return with a foreign or invalid session after a 503 | browser | clear error toast, OK |
 
+### Added at the nightly re-check of 25 Dec 2026
+
+| # | Item | How | Result |
+|---|---|---|---|
+| H-N113 | "Is your email address right?" banner (dashboard, upload page): wording, labelled region, 320/390/1280 light/dark/200% with axe; "It's right" keeps focus on the page; "Change my email" opens the form; stays dismissed per account; goes in another tab once fixed | Playwright + email-change-tests | Fixed 25 Dec (H1225-5) |
+| H-N114 | Account page email change: Change/Escape focus, errors keep focus on the field, double-click sends one code, wrong code, "Use a different address", reload mid-way, success focus, Google-only "Close", demo has no Change | Playwright + email-change-tests | OK |
+| H-N115 | Email changed in another tab: tab B's Account page, header tooltip and typo banner update | two tabs + email-change-tests | Fixed 25 Dec (H1225-3, H1225-4) |
+| H-N116 | Team admin People list: order, "n of m ready", badges, headshot alt text, Remind once a day, Invite again, Include me, look pictures and grouped selects, focus after every button | Playwright + team-pages-tests | Known H8-04 and item 105 open |
+| H-N117 | "Your ... headshot is waiting" dashboard banner (member and admin): wording per stage, link focuses the shoot's h1, member's New shoot secondary | Playwright | OK |
+| H-N118 | Dashboard "New shoot" card at 1280 (normal / wide / none) and after Show more | Playwright | OK (Show more focus is H8-01) |
+| H-N119 | Pinned bars (photo check, upload, Develop): nothing focused or tapped under a bar, bars don't cover their buttons at 200% text | Playwright + paid-screens-tests | OK |
+| H-N120 | Results download row: best pick, LinkedIn photo, All N ZIP (name, label, toast), offline says so, a photo failing, card downloads follow the shape and keep 44 px at 200% text | paid-screens-tests | Fixed 25 Dec (H1225-2, H1225-6) |
+| H-N121 | Phone viewer bar: Prev / download or keep / Next at 390 and 844x390, swipe; Back with the viewer open | Playwright | Owner question (H1225-8) |
+| H-N122 | Developing wait text: 36+ character address at 320 px and at 200% text; no email promise for unconfirmed, sample or demo accounts | paid-screens-tests | Fixed 25 Dec (H1225-1) |
+| H-N123 | Studio colors in the looks picker: group name, keyboard choice sets aria-pressed and the "Editing look" line; retired Charcoal only in a team select already using it | Playwright | OK |
+| H-N124 | Join page: look cards, auto-accept after sign-up or sign-in from the link, "already joined" signed out, ended-link headings, focus | Playwright + team-pages-tests | OK |
+| H-N125 | Slow first load of each signed-in page through an in-app link (API delayed 3 s): something on screen and announced as busy | Playwright route delay | Open (H1225-7: team page blank) |
+| H-N126 | Lock and confirm wording for a mistyped, unconfirmed address on the team page and in plan banners points to changing the email | Playwright | Open (H1225-9, owner question) |
+
 ## 2. Findings
 
 **H8-01 (medium, bug): `busy()` and repaints drop keyboard focus to `<body>` after in-place actions.**
@@ -239,3 +258,13 @@ Note: the working tree has uncommitted changes in lib/*.js, public/js/app.js and
 - **H18-6** (low, fixed 18 Nov): with grading unfinished and no earlier grades, the lead line said scores "will appear here once the AI review completes" next to the "grading didn't finish" banner. Open: the banner has no role, so a retry that fails again isn't announced.
 - **H18-7** (low, fixed 20 Nov at the owner's request: neutral heading and Try again on join, team, review and owner review pages for 5xx/network errors; the grading banner has role=status): a time-out on the join page shows "This invitation doesn't work"; the team page and /app/review show the time-out message with no Try again.
 - **H1207-1** (low, fixed 7 Dec): on the "We couldn't confirm your payment yet" screen (return from checkout to the dashboard, a shoot or the team page, when the confirm fails with a server or network error), focus stayed on the page body, both when it first appeared and after a Try again that failed again; the h1 had tabindex="-1" but was never focused, so keyboard users had to tab through the nav to reach Try again. Now the heading takes focus each time the screen is shown (dashboard.js confirmOnReturn). Test: homepage-tests (layout-ci).
+- **H1225-1** (medium-low, fixed 25 Dec): the developing page scrolled sideways at 320 px (or 390 px at 200% text) when the "we'll email <address>" wait text had a long address. The heading column can now shrink and the text wraps the address. Test: paid-screens-tests.
+- **H1225-2** (low, fixed 25 Dec): at 200% text the card download button was squeezed to about 21 x 44 px. It keeps its size. Test: paid-screens-tests.
+- **H1225-3** (low, fixed 25 Dec): an email change in another tab wasn't picked up (the account signature left out the address).
+- **H1225-4** (low, fixed 25 Dec): the header's tooltip kept the old address after an email change. Test: email-change-tests.
+- **H1225-5** (low, fixed 25 Dec): "It's right" on the email banner dropped focus to the page body. Focus goes to the heading. Test: email-change-tests.
+- **H1225-6** (low, fixed 25 Dec): "All N ZIP" offline fired separate downloads and said the headshots were downloaded. It now says the person seems to be offline. Test: paid-screens-tests.
+- **H1225-7** (low, open): the team page shows only the header while it loads (no skeleton, no aria-busy).
+- **H1225-8** (low, owner question): Back with the photo viewer open leaves the shoot page instead of closing the viewer.
+- **H1225-9** (low, owner question): the team page tells a mistyped, unconfirmed address to enter the code from our email, which can't arrive; no change-email link there.
+Re-confirmed open 25 Dec: H8-01, H8-04 (also "Invite again"), H8-06, H8-11, H8-12, item 105.

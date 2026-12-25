@@ -62,6 +62,9 @@ document.addEventListener("click", (e) => {
   try {
     localStorage.setItem(typoKey(state.user), typoMark(state.user.email));
   } catch {}
+  // (Focus would fall to the page itself with the button gone: H1225-5.)
+  const h = document.querySelector("main h1");
+  if (h) (h.setAttribute("tabindex", "-1"), h.focus({ preventScroll: true }));
   ok.closest("[data-typo-banner]")?.remove();
 });
 

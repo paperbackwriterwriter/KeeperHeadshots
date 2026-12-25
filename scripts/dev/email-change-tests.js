@@ -291,6 +291,7 @@ try {
       await page.click("#confirmEmailCode");
       await page.waitForFunction((to) => document.getElementById("emailText")?.textContent === to, `ui${tag}@gmail.com`);
       assert.equal(await page.locator("[data-verify-panel]").count(), 0, "the confirm-your-email panel is gone");
+      assert.equal(await page.getAttribute(".user-chip", "title"), `Your account (ui${tag}@gmail.com)`, "the header's tooltip names the new address (H1225-4)");
       assert.ok(await page.locator("#emailChange").isHidden());
       // Nothing scrolls sideways at 200% text with a long address.
       await page.click("#editEmail");
@@ -319,8 +320,10 @@ try {
       assert.equal(new URL(p2.url()).search, "", "the opening parameter is removed");
       await p2.goto(`${BASE}/app/new`);
       await p2.locator("[data-typo-banner]").waitFor();
-      await p2.click("[data-typo-ok]");
+      await p2.focus("[data-typo-ok]");
+      await p2.keyboard.press("Enter");
       assert.equal(await p2.locator("[data-typo-banner]").count(), 0);
+      assert.equal(await p2.evaluate(() => document.activeElement?.tagName), "H1", "focus stays on the page, not lost (H1225-5)");
       await p2.goto(`${BASE}/app`);
       await p2.locator("main h1").waitFor();
       await p2.waitForTimeout(300);

@@ -7,7 +7,7 @@ Repo /home/user/keeperheadshots @ d1c7ac7. Stack: start-stack.sh 3616 4616 2616 
 ### Routes and server behaviour
 | Item | How checked | Result |
 |---|---|---|
-| `/` 200, title, desc, canonical, robots index, og:url/og:image /og/home.png, JSON-LD (Organization, WebSite, Service+3 Offers, FAQPage) | curl + browser crawl | OK. Meta desc is 173 chars (known) |
+| `/` 200, title, desc, canonical, robots index, og:url/og:image /og/home.png?v=<example ids>, JSON-LD (Organization, WebSite, Service+3 Offers, FAQPage) | curl + browser crawl | OK. Meta desc is 173 chars (known) |
 | `/linkedin-headshots`, `/team-headshots`, `/real-estate-headshots`, `/resume-headshots`, `/doctor-headshots`, `/lawyer-headshots`: 200, own og image, Service+FAQPage+BreadcrumbList | crawl | OK |
 | `/contact`, `/refunds`, `/privacy`, `/terms`, `/signup` (indexable), `/blog` | crawl | OK. `/refunds` desc is 174 chars (known) |
 | `/signin`, `/forgot-password`, `/verify`, `/reset`, `/join`, `/unsubscribe`: noindex,nofollow, no og:url, client titles | crawl | OK |

@@ -968,6 +968,9 @@ body:has(.develop-bar) .toasts { bottom: calc(96px + env(safe-area-inset-bottom)
 
 /* Develop (generation) */
 .develop-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: var(--s-4); margin-bottom: var(--s-5); }
+/* (A long email address in the wait text wraps instead of widening the page: H1225-1.) */
+.develop-head > div:first-child { min-width: 0; flex: 1 1 20rem; }
+#devSub { overflow-wrap: anywhere; }
 .progress { height: 6px; background: var(--surface-sunken); border-radius: 3px; overflow: hidden; margin-bottom: var(--s-6); }
 .progress > div { height: 100%; background: linear-gradient(90deg, var(--ink), var(--flash-500)); border-radius: 3px; transition: width var(--dur-4) var(--ease-out); }
 .contact { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-4); background: var(--night); padding: var(--s-4); border-radius: var(--r-lg); }
@@ -1181,7 +1184,7 @@ body:has(.develop-bar) .toasts { bottom: calc(96px + env(safe-area-inset-bottom)
 .pick-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--surface); font-size: var(--fs-xs); font-weight: 700; color: var(--text-muted); cursor: pointer; transition: border-color var(--dur-2), color var(--dur-2), background-color var(--dur-2); }
 .pick-btn:hover { border-color: var(--flash-500); color: var(--accent-text); background: var(--accent-soft); }
 /* Download from the contact sheet, in the chosen shape (9 Dec). */
-.proof-dl { margin-left: auto; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); transition: border-color var(--dur-2), color var(--dur-2), background-color var(--dur-2); }
+.proof-dl { margin-left: auto; flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); transition: border-color var(--dur-2), color var(--dur-2), background-color var(--dur-2); }
 .proof-dl:hover { border-color: var(--flash-500); color: var(--accent-text); background: var(--accent-soft); }
 .proof-dl svg { width: 16px; height: 16px; }
 @media (pointer: coarse), (max-width: 640px) { .proof-dl { width: 44px; height: 44px; } }

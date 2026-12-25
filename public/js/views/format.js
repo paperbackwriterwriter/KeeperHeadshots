@@ -161,7 +161,13 @@ export async function downloadZip(items, zipName) {
       files.push({ name: it.path, data: new Uint8Array(await res.arrayBuffer()) });
     }
     blob = new Blob([makeZip(files)], { type: "application/zip" });
-  } catch {
+  } catch (err) {
+    // Offline (a network error, not a bad photo): nothing can be saved, so
+    // say so instead of firing separate downloads that fail too (H1225-6).
+    if (err instanceof TypeError || navigator.onLine === false) {
+      toast("You appear to be offline. Check your connection and try again.", "error");
+      return false;
+    }
     return downloadAll(items.map((i) => i.href));
   }
   const url = URL.createObjectURL(blob);

@@ -308,6 +308,7 @@ export function refreshUserChip() {
   if (!chip || !name) return;
   const first = name.split(" ")[0];
   chip.setAttribute("aria-label", `Your account: ${first}`);
+  if (state.user.email) chip.title = `Your account (${state.user.email})`;
   const avatar = chip.querySelector(".avatar");
   if (avatar) avatar.dataset.initials = initials(name);
   const label = chip.querySelector(".hide-m");
