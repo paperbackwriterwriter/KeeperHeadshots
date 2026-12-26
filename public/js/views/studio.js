@@ -176,7 +176,8 @@ export async function renderStudio(ctx, id) {
     // makes Chromium scroll the page even with preventScroll.
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const el = sel && root.querySelector(sel);
-      if (el) return el.focus({ preventScroll: true });
+      // (A control that's now hidden or disabled can't take focus: H8-01.)
+      if (el && !el.disabled && el.getClientRects().length) return el.focus({ preventScroll: true });
       if (document.activeElement && document.activeElement !== document.body) return;
       const h = root.querySelector("main h1, main h2");
       if (!h) return;
@@ -620,6 +621,7 @@ export async function renderStudio(ctx, id) {
         shoot = data.shoot;
         paintDevelop(shoot);
         window.scrollTo({ top: 0, behavior: "instant" });
+        restoreFocus(null); // (the Develop button is gone: the heading takes focus, H8-01)
         timer = setTimeout(refresh, 1500);
       } catch (err) {
         restore();
@@ -802,6 +804,7 @@ export async function renderStudio(ctx, id) {
         shoot = data.shoot;
         paintDevelop(shoot);
         window.scrollTo({ top: 0, behavior: "instant" });
+        restoreFocus(null); // (the Develop button is gone: the heading takes focus, H8-01)
         timer = setTimeout(refresh, 1500);
         loadSession().catch(() => {});
       } catch (err) {
@@ -869,7 +872,7 @@ export async function renderStudio(ctx, id) {
       </div>
     </form>`.v;
     document.body.appendChild(dlg);
-    dlg.addEventListener("close", () => dlg.remove());
+    dlg.addEventListener("close", () => (dlg.remove(), restoreFocus(null))); // (opened on load: focus to the heading, H8-06)
     dlg.querySelector("[data-close]")?.addEventListener("click", () => dlg.close());
     dlg.querySelector("[data-retry]")?.addEventListener("click", () => {
       dlg.close();
@@ -1613,7 +1616,10 @@ function renderUpload({ root, navigate }) {
     const b = e.target.closest("[data-rm]");
     if (!b) return;
     if (uploading) return toast("Hold on: your photos are uploading.", "info");
-    photos.splice(Number(b.dataset.rm), 1), draw();
+    const i = Number(b.dataset.rm);
+    photos.splice(i, 1), draw();
+    // Focus goes to the next photo's Remove, or the picker when none is left (H8-01).
+    (thumbs.querySelector(`[data-rm="${Math.min(i, photos.length - 1)}"]`) || input).focus();
   });
   go.addEventListener("click", async () => {
     if (uploading || preparing) return;

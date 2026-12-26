@@ -55,7 +55,12 @@ export function renderShowcaseAdmin({ root, navigate }) {
     try {
       await api(`/api/owner/showcase/${id}`, { method: "POST", body: act === "remove" ? { remove: true } : { status: act } });
       toast(act === "approved" ? "Approved. It shows on the home page within a few minutes." : act === "remove" ? "Deleted." : "Saved. It isn't shown.", "success");
-      load();
+      await load();
+      // The list was drawn again: back to the same entry, or the next one (H8-04).
+      const next = body.querySelector(`[data-id="${CSS.escape(id)}"] [data-act]`) || body.querySelector("[data-act]");
+      const h = root.querySelector("main h1");
+      if (next) next.focus({ preventScroll: true });
+      else if (h) (h.setAttribute("tabindex", "-1"), h.focus({ preventScroll: true }));
     } catch (err) {
       restore();
       toast(err.message, "error");

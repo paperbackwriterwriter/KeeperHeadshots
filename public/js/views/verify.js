@@ -20,7 +20,12 @@ export async function renderVerify({ root, navigate }) {
   // means it worked; go on to the shoots.
   if (!token && state.user?.emailVerified) return void navigate("/app", { replace: true });
 
-  const shell = (body) => (root.innerHTML = html`<main id="main" class="container app-main view-enter verify-page"><div class="verify-card">${body}</div></main>`.v);
+  const shell = (body) => {
+    root.innerHTML = html`<main id="main" class="container app-main view-enter verify-page"><div class="verify-card">${body}</div></main>`.v;
+    // A result replacing the button: focus its heading, not the page (H8-06).
+    const h = root.querySelector("h1");
+    if (h && !root.contains(document.activeElement)) (h.setAttribute("tabindex", "-1"), h.focus({ preventScroll: true }));
+  };
   const fail = (err) => {
     const expired = err.data?.code === "expired";
     // (Only for the account the link is for: the server says whether that's who is signed in.)

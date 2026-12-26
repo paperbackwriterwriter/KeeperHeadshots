@@ -42,6 +42,19 @@ for (const scheme of ["light", "dark"]) for (const width of [320, 1280, 1440]) {
   await page.context().close();
 }
 
+// 1b. A page shorter than the window: larger text doesn't resize the page,
+// and the header must still collapse (H8-11).
+{
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 12000 } })).newPage();
+  page.on("pageerror", (e) => errs.push(e.message));
+  await page.goto(B + "/no-such-page", { waitUntil: "networkidle" });
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  await page.waitForFunction(() => document.getElementById("nav").classList.contains("nav-compact"), null, { timeout: 3000 }).catch(() => {});
+  const r = await page.evaluate(() => { const i = document.querySelector("#nav .nav-inner"); return { sw: i.scrollWidth, cw: i.clientWidth, page: document.documentElement.scrollHeight, compact: document.getElementById("nav").classList.contains("nav-compact") }; });
+  ok("1280px, a short page, text at 200%: the header still collapses into its menu", r.compact && r.sw <= r.cw + 1 && r.page <= 12000, JSON.stringify(r));
+  await page.context().close();
+}
+
 // 2. A long unbroken quote, name and role on a customer card.
 const long = "Absolutelyfantasticheadshotsthatlookexactlylikemewithoutanyphotoshoot".repeat(2);
 const entries = [{ id: "shc_long", name: "Maximilianabcdefghijklmnopqrstuvwxyzlongname", role: "Seniorvicepresidentofeverythingandmore", quote: long, v: "1" }, { id: "shc_short", name: "Ana", role: "Designer", quote: "Great.", v: "1" }];

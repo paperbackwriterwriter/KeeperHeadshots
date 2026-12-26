@@ -293,6 +293,20 @@ try {
     await page.selectOption("#bd-0", "glass-office");
     assert.notEqual(await page.locator('[data-preview="0"]').getAttribute("src"), src, "the picture follows the backdrop");
     pass("team page: looks as pictures, People ordered with a summary, Remind, Invite again on an expired row, the admin as You");
+    // Keyboard focus is kept through the settings (H8-04).
+    const focused = () => page.evaluate(() => { const a = document.activeElement; return a ? a.tagName + (a.id ? "#" + a.id : "") + [...a.attributes].filter((x) => x.name.startsWith("data-")).map((x) => `[${x.name}=${x.value}]`).join("") : ""; });
+    await page.focus('#looks [data-remove="1"]');
+    await page.keyboard.press("Enter");
+    assert.match(await focused(), /^SELECT#bd-0/, "removing the last look moves focus to the remaining look");
+    await page.focus("#addLook");
+    await page.keyboard.press("Enter");
+    assert.equal(await focused(), "SELECT#bd-1[data-i=1][data-k=backdrop]", "a new look's backdrop takes focus");
+    await page.focus("#cancelSetup");
+    await page.keyboard.press("Enter");
+    await page.locator(".team-members").waitFor();
+    await page.waitForTimeout(100);
+    assert.match(await focused(), /^H1/, "after Cancel, focus is on the team heading");
+    pass("team page: removing or adding a look and Cancel keep keyboard focus on the page");
     await ctx.close();
   }
 

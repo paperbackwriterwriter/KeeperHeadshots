@@ -394,6 +394,8 @@ export function renderAccount({ root, navigate }) {
       toast(err.message, "error");
     }
     rem.disabled = false;
+    // (Disabling it while saving dropped keyboard focus to the page: H8-01.)
+    if (document.activeElement === document.body) rem.focus({ preventScroll: true });
   });
   $("#signoutAll", root).addEventListener("click", async (e) => {
     const restore = busy(e.currentTarget, "Signing out…");

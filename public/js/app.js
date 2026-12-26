@@ -343,6 +343,10 @@ function wireChrome() {
     };
     const sizes = inner && typeof ResizeObserver === "function" ? new ResizeObserver(() => requestAnimationFrame(fit)) : null;
     sizes?.observe(document.documentElement);
+    // (On a page shorter than the window, larger text doesn't resize the
+    // page, but it does resize the logo: H8-11.)
+    const logo = inner?.querySelector(".logo");
+    if (logo) sizes?.observe(logo);
     if (inner) requestAnimationFrame(fit);
     const prev = cleanup;
     cleanup = () => {
@@ -638,6 +642,10 @@ const googleReturn = (() => {
   history.replaceState({}, "", `${location.pathname}${params.size ? `?${params}` : ""}`);
   return kind;
 })();
+
+// Pages the server sends without content (the signed-in app): a placeholder,
+// announced as loading, while the session is checked (H8-12: blank before).
+if (app && !app.firstElementChild) app.innerHTML = '<main id="main" class="container app-main"><div class="loading-page" aria-busy="true" aria-label="Loading"><div class="skel" style="height:14px;width:120px"></div><div class="skel" style="height:56px;width:min(520px,90%)"></div><div class="skel" style="height:320px;border-radius:18px"></div></div></main>';
 
 loadSession()
   // (A 401 is a definite "signed out"; anything else leaves it unknown.)

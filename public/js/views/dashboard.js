@@ -340,8 +340,11 @@ export async function renderDashboard({ root, navigate }) {
     try {
       const page = await api(`/api/shoots?${new URLSearchParams({ cursor })}`);
       if (!grid.isConnected) return;
+      const shown = grid.querySelectorAll(".shoot-card").length;
       grid.querySelector(".new-card")?.remove();
       grid.insertAdjacentHTML("beforeend", cards(page.shoots).v);
+      // Focus moves to the first new card, as the button may now hide (H8-01).
+      grid.querySelectorAll(".shoot-card")[shown]?.focus();
       fill(grid.querySelectorAll(".shoot-card").length);
       cursor = page.nextCursor;
       more.hidden = !cursor;

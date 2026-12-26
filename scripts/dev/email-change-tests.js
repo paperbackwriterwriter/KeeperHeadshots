@@ -292,6 +292,13 @@ try {
       await page.waitForFunction((to) => document.getElementById("emailText")?.textContent === to, `ui${tag}@gmail.com`);
       assert.equal(await page.locator("[data-verify-panel]").count(), 0, "the confirm-your-email panel is gone");
       assert.equal(await page.getAttribute(".user-chip", "title"), `Your account (ui${tag}@gmail.com)`, "the header's tooltip names the new address (H1225-4)");
+      // The reminders box keeps keyboard focus while it saves (H8-01).
+      await page.focus("#remindersOn");
+      await page.keyboard.press("Space");
+      await page.locator(".toast", { hasText: /Reminder emails are/ }).waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "remindersOn", "focus stays on the reminders box");
+      await page.keyboard.press("Space");
+      await page.locator(".toast", { hasText: "Reminder emails are on." }).waitFor();
       assert.ok(await page.locator("#emailChange").isHidden());
       // Nothing scrolls sideways at 200% text with a long address.
       await page.click("#editEmail");

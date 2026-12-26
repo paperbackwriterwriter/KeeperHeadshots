@@ -178,9 +178,8 @@ Low, left for later:
 - Results page: the viewer ignores the Weaker filter (called Retakes before 9 Dec); arrow keys stop after
   tabbing to a download link; a download format changed in another tab isn't
   picked up; quick format switching on a slow network can disagree (H8-08);
-  focus lost after opening the mobile menu, removing a photo, taking down a
-  shared headshot, confirming an email, closing the selfie tips, and after
-  pages that repaint in place (H8-01/04/06, partly fixed 3 Nov); the admin's
+  focus after opening the mobile menu and after taking down a shared headshot
+  (the rest of H8-01/04/06 fixed 26 Dec at the owner's request); the admin's
   "Download 1 headshot" saves two files.
 - Billing: keep-plus for a deleted shoot still counts in unlocksPreviews; the
   "no room for looks" flag still adds extraLooks; millisecond races on a stale
@@ -201,6 +200,4 @@ Low, left for later:
 - 27 Nov review (unconfirmed): a slow shoots cron run can skip a 10-minute
   deletion check; `deletions/` isn't in the backup.
 - Shoots: a stuck check past its lease is only recovered by polling (B2-7).
-- UX: header doesn't collapse when text is enlarged on a short page (H8-11);
-  blank page while a slow session request loads (H8-12).
 - The home page footer year is fixed until prerender is re-run (F9).

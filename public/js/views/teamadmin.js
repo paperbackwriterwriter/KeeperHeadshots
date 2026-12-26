@@ -99,7 +99,24 @@ export async function renderTeamAdmin({ root, navigate }) {
     return html`${locked ? emailTypoBanner() : ""}${locked === "email" ? planBanner("blocked") : locked ? html`<div class="banner banner-warn">${icon("info")}<div>${locked}</div></div>` : ""}`;
   };
 
+  // Keyboard focus across repaints (H8-04): a control is found again by its id
+  // or first data-* attribute; when it's gone, the page heading takes focus.
+  const focusKey = () => {
+    const a = document.activeElement;
+    if (!a || a === document.body || !root.contains(a)) return null;
+    const d = [...a.attributes].find((x) => x.name.startsWith("data-"));
+    return a.id ? `#${CSS.escape(a.id)}` : d ? `[${d.name}="${CSS.escape(d.value)}"]` : null;
+  };
+  const focusHeading = () => {
+    const h = root.querySelector("main h1");
+    if (h) (h.setAttribute("tabindex", "-1"), h.focus({ preventScroll: true }));
+  };
+  // After a repaint started by the person (not the 30 s refresh): if focus
+  // fell to the page, the heading takes it.
+  const keepFocus = () => requestAnimationFrame(() => !disposed && (!document.activeElement || document.activeElement === document.body) && focusHeading());
+
   function paintSetup(team) {
+    keepFocus();
     let looks = team?.looks?.length ? team.looks.map((l) => ({ ...l })) : [{ backdrop: "glass-office", outfit: "navy-suit" }];
     // People who already joined keep the looks and team name their shoot was
     // made with (lib/teams.js accept copies them; the name is also in the
@@ -168,12 +185,19 @@ export async function renderTeamAdmin({ root, navigate }) {
     });
     $("#looks").addEventListener("click", (e) => {
       const b = e.target.closest("[data-remove]");
-      if (b) looks.splice(Number(b.dataset.remove), 1), drawLooks();
+      if (!b) return;
+      const i = Number(b.dataset.remove);
+      looks.splice(i, 1), drawLooks();
+      // Focus stays in the list: the next look's Remove, or its backdrop (H8-04).
+      const at = Math.min(i, looks.length - 1);
+      ($(`#looks [data-remove="${at}"]`) || $(`#bd-${at}`))?.focus();
     });
     $("#addLook").addEventListener("click", () => {
       const used = new Set(looks.map((l) => l.backdrop));
       looks.push({ backdrop: (BACKDROPS.find((b) => !used.has(b.id)) || BACKDROPS[0]).id, outfit: looks[0].outfit });
       drawLooks();
+      // (Add look may now hide: focus goes to the new look's backdrop.)
+      $(`#bd-${looks.length - 1}`)?.focus();
     });
     $("#cancelSetup")?.addEventListener("click", () => paintTeam());
     // A refused name's error goes once the name is edited, like the other forms.
@@ -209,7 +233,8 @@ export async function renderTeamAdmin({ root, navigate }) {
     });
   }
 
-  function paintTeam() {
+  function paintTeam(quiet = false) {
+    if (!quiet) keepFocus();
     const t = data.team;
     if (!t) return paintSetup(null);
     const credits = state.user.plan?.tier === "owner" ? "unlimited" : String(state.user.plan?.credits || 0);
@@ -399,9 +424,10 @@ export async function renderTeamAdmin({ root, navigate }) {
       await load();
       // (Only when something changed, and focus stays where it was.)
       if (disposed || !data.team || $("#teamForm") || JSON.stringify(data) === before) return;
-      const focusedId = document.activeElement?.id;
-      paintTeam();
-      if (focusedId) document.getElementById(focusedId)?.focus({ preventScroll: true });
+      // (Controls without an id are found again too: item 105.)
+      const key = focusKey();
+      paintTeam(true);
+      if (key) root.querySelector(key)?.focus({ preventScroll: true });
     } catch {}
   }, 30_000);
   const onUser = () => {

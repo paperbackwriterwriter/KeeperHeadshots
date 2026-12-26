@@ -119,6 +119,9 @@ export async function mountShare(slot, s, done, best) {
         entry = r.entry;
         open = false;
         paint();
+        // The form is gone: focus its section heading (H8-01).
+        const h = $("#shareTitle", slot);
+        if (h) (h.setAttribute("tabindex", "-1"), h.focus({ preventScroll: true }));
         toast("Thank you! We'll review it soon.", "success");
       } catch (e2) {
         restore();

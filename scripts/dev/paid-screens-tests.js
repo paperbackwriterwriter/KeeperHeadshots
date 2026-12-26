@@ -165,6 +165,45 @@ try {
     await context.close();
   }
   {
+    // Keyboard focus is never dropped to the page (H8-01): removing a photo
+    // before upload, Fill remaining slots, and Develop.
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+    const page = await context.newPage();
+    const email = `focus${Date.now()}@example.com`;
+    assert.equal((await page.request.post(`${BASE}/api/auth/signup`, { data: { name: "Kay Focus", email, password: "password123" } })).status(), 201);
+    const co = await (await page.request.post(`${BASE}/api/billing/checkout`, { data: { packageId: "starter" } })).json();
+    await page.goto(`${M}/mock-pay/${new URL(co.url).pathname.split("/").pop()}`);
+    await page.locator("[data-paid-banner]").waitFor();
+    await page.goto(`${BASE}/app/new`);
+    await page.locator("#file").waitFor({ state: "attached" });
+    await page.setInputFiles("#file", selfies);
+    await page.waitForFunction(() => document.getElementById("count")?.textContent.startsWith("6 / ") && !document.getElementById("go").disabled);
+    const focused = () => page.evaluate(() => { const a = document.activeElement; return a ? a.tagName + (a.id ? "#" + a.id : "") + [...a.attributes].filter((x) => x.name.startsWith("data-")).map((x) => `[${x.name}=${x.value}]`).join("") : ""; });
+    await page.focus('[data-rm="5"]');
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.getElementById("count")?.textContent.startsWith("5 / "));
+    assert.match(await focused(), /^BUTTON\[data-rm=4\]$/, "after removing the last photo, focus is on the next Remove");
+    await page.setInputFiles("#file", selfies[5]);
+    await page.waitForFunction(() => document.getElementById("count")?.textContent.startsWith("6 / ") && !document.getElementById("go").disabled);
+    await page.click("#go");
+    await page.locator("#toLooks").waitFor({ timeout: 60000 });
+    await page.click("#toLooks");
+    await page.locator("#fillAll").waitFor();
+    await page.focus("#fillAll");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.getElementById("fillAll").hidden);
+    await page.waitForTimeout(100);
+    assert.notEqual(await focused(), "BODY", "Fill remaining slots doesn't drop focus");
+    await page.focus("#develop");
+    await page.keyboard.press("Enter");
+    await page.locator("#devTitle").waitFor();
+    await page.waitForTimeout(150);
+    assert.equal(await focused(), "H1#devTitle", "after Develop, focus is on the progress heading");
+    pass("keyboard focus: removing a photo, Fill remaining slots and Develop keep a place on the page");
+    await context.close();
+  }
+  {
     // A finished shoot (the demo's sample): results, downloads, viewer.
     const context = await phone();
     const page = await context.newPage();

@@ -39,6 +39,21 @@ async function signedIn(answers) {
 const panel = (page) => page.locator("[data-session-error]");
 
 try {
+  // 0. A slow first answer: a placeholder announced as loading, not a blank page (H8-12).
+  {
+    const { context, page } = await signedIn([]);
+    await context.unroute("**/api/me");
+    await context.route("**/api/me", async (route) => {
+      await new Promise((r) => setTimeout(r, 2500));
+      await route.continue().catch(() => {});
+    });
+    await page.goto(B + "/app/account", { waitUntil: "commit" });
+    await page.locator('.loading-page[aria-busy="true"]').waitFor({ timeout: 2000 });
+    await page.locator("#remindersOn").waitFor({ timeout: 20000 });
+    assert.equal(await page.locator(".loading-page").count(), 0, "the placeholder goes once the page is drawn");
+    pass("a slow first load shows a placeholder announced as loading, then the page");
+    await context.close();
+  }
   // 1. A time-out on the first load, then a working one: the panel, then the account.
   {
     const { context, page, seen, errors } = await signedIn([TIMEOUT]);
