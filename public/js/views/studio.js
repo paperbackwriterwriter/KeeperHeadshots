@@ -1246,6 +1246,9 @@ export async function renderStudio(ctx, id) {
         // An entry for the viewer, so a phone's Back button closes it
         // instead of leaving the page (owner, 25 Dec).
         try {
+          // (The page's scroll is saved on its own entry first: closing goes
+          // back to it, and app.js restores that position. QA 28 Dec.)
+          history.replaceState({ ...history.state, y: window.scrollY }, "");
           history.pushState({ ...history.state, lb: true }, "");
         } catch {}
         lb.showModal();
@@ -1366,7 +1369,9 @@ export async function renderStudio(ctx, id) {
       try {
         if (shot.id !== best?.id) await api(`/api/shoots/${id}`, { method: "PATCH", body: { pickedShotId: shot.id } });
         if (lb.open) lb.close();
-        ctx.navigate(keepHref(s, shot));
+        // (From the viewer: checkout takes the viewer's place in history, so Back
+        // returns to the shoot in one step. QA 28 Dec.)
+        ctx.navigate(keepHref(s, shot), { replace: !!history.state?.lb });
       } catch (err) {
         restore();
         if (err.status === 404) return refresh();
@@ -1381,6 +1386,7 @@ export async function renderStudio(ctx, id) {
         const data = await api(`/api/shoots/${id}/review`, { method: "POST" });
         shoot = data.shoot;
         paintDevelop(shoot);
+        restoreFocus(null); // (the button is gone: the heading takes focus)
         timer = setTimeout(refresh, 2000);
       } catch (err) {
         restore();
@@ -1395,6 +1401,7 @@ export async function renderStudio(ctx, id) {
         const data = await api(`/api/shoots/${id}/resume`, { method: "POST" });
         shoot = data.shoot;
         paintDevelop(shoot);
+        restoreFocus(null);
         timer = setTimeout(refresh, 2000);
       } catch (err) {
         restore();

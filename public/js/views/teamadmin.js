@@ -104,8 +104,10 @@ export async function renderTeamAdmin({ root, navigate }) {
   const focusKey = () => {
     const a = document.activeElement;
     if (!a || a === document.body || !root.contains(a)) return null;
-    const d = [...a.attributes].find((x) => x.name.startsWith("data-"));
-    return a.id ? `#${CSS.escape(a.id)}` : d ? `[${d.name}="${CSS.escape(d.value)}"]` : null;
+    // (data-link marks every in-app link, so links are found by their address.)
+    const d = [...a.attributes].find((x) => x.name.startsWith("data-") && x.name !== "data-link");
+    const href = a.tagName === "A" && a.getAttribute("href");
+    return a.id ? `#${CSS.escape(a.id)}` : d ? `[${d.name}="${CSS.escape(d.value)}"]` : href ? `a[href="${CSS.escape(href)}"]` : null;
   };
   const focusHeading = () => {
     const h = root.querySelector("main h1");
@@ -115,8 +117,8 @@ export async function renderTeamAdmin({ root, navigate }) {
   // fell to the page, the heading takes it.
   const keepFocus = () => requestAnimationFrame(() => !disposed && (!document.activeElement || document.activeElement === document.body) && focusHeading());
 
-  function paintSetup(team) {
-    keepFocus();
+  function paintSetup(team, quiet = false) {
+    if (!quiet) keepFocus();
     let looks = team?.looks?.length ? team.looks.map((l) => ({ ...l })) : [{ backdrop: "glass-office", outfit: "navy-suit" }];
     // People who already joined keep the looks and team name their shoot was
     // made with (lib/teams.js accept copies them; the name is also in the
@@ -236,7 +238,7 @@ export async function renderTeamAdmin({ root, navigate }) {
   function paintTeam(quiet = false) {
     if (!quiet) keepFocus();
     const t = data.team;
-    if (!t) return paintSetup(null);
+    if (!t) return paintSetup(null, quiet);
     const credits = state.user.plan?.tier === "owner" ? "unlimited" : String(state.user.plan?.credits || 0);
     const ready = t.members.filter((m) => m.pick);
     const me = t.members.find((m) => m.self && m.status === "joined" && m.shootId);
@@ -414,7 +416,9 @@ export async function renderTeamAdmin({ root, navigate }) {
     );
   }
 
-  paintTeam();
+  // (The first paint leaves focus where the browser put it, as on every other
+  // page: app.js handles focus after in-app navigation. QA 28 Dec.)
+  paintTeam(true);
   // Progress changes while people upload and develop; refresh now and then.
   const timer = setInterval(async () => {
     // (Nor while addresses are typed in the invite box: repainting empties it.)
@@ -427,7 +431,8 @@ export async function renderTeamAdmin({ root, navigate }) {
       // (Controls without an id are found again too: item 105.)
       const key = focusKey();
       paintTeam(true);
-      if (key) root.querySelector(key)?.focus({ preventScroll: true });
+      const same = key ? root.querySelectorAll(key) : [];
+      if (same.length === 1) same[0].focus({ preventScroll: true });
     } catch {}
   }, 30_000);
   const onUser = () => {

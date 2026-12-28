@@ -274,6 +274,11 @@ try {
     assert.match(await page.locator('.loading-page[aria-label="Loading your team"]').textContent(), /Team headshots/);
     release();
     await page.locator(".team-members").waitFor();
+    // A direct load leaves focus alone, as on every other page (QA 28 Dec).
+    await page.reload();
+    await page.locator(".team-members").waitFor();
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => document.activeElement?.tagName), "BODY", "the team page doesn't take focus on a direct load");
     const order = await page.locator(".team-member b").allInnerTexts();
     assert.equal(order.at(-1), old, `ended last: ${order}`);
     assert.match(await page.locator("#teamSummary").innerText(), /0 of \d+ ready · \d+ waiting to accept/);

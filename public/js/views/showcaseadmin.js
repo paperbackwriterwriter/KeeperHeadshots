@@ -49,6 +49,7 @@ export function renderShowcaseAdmin({ root, navigate }) {
     const b = e.target.closest("[data-act]");
     if (!b) return;
     const id = b.closest("[data-id]").dataset.id;
+    const after = b.closest("[data-id]").nextElementSibling?.dataset.id;
     const act = b.dataset.act;
     if (act === "remove" && !confirm("Delete this entry and its copy of the headshot?")) return;
     const restore = busy(b, "Saving…");
@@ -57,7 +58,8 @@ export function renderShowcaseAdmin({ root, navigate }) {
       toast(act === "approved" ? "Approved. It shows on the home page within a few minutes." : act === "remove" ? "Deleted." : "Saved. It isn't shown.", "success");
       await load();
       // The list was drawn again: back to the same entry, or the next one (H8-04).
-      const next = body.querySelector(`[data-id="${CSS.escape(id)}"] [data-act]`) || body.querySelector("[data-act]");
+      const at = (x) => x && body.querySelector(`[data-id="${CSS.escape(x)}"] [data-act]`);
+      const next = at(id) || at(after) || body.querySelector("[data-act]");
       const h = root.querySelector("main h1");
       if (next) next.focus({ preventScroll: true });
       else if (h) (h.setAttribute("tabindex", "-1"), h.focus({ preventScroll: true }));

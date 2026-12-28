@@ -412,6 +412,7 @@ app.get("/api/auth/google/callback", async (req, res) => {
       // set a password again with a reset link.
       if (firstLink && ownsMailbox(u) && u.password && !sameDevice) {
         delete u.password;
+        delete u.pendingEmail; // (the earlier holder's change: A28-1)
         u.sessionVersion = (u.sessionVersion || 0) + 1;
         u.revokedSessions = [];
         u.deviceEpoch = (u.deviceEpoch || 0) + 1;
@@ -426,6 +427,7 @@ app.get("/api/auth/google/callback", async (req, res) => {
         if (!sameDevice) {
           if (u.password) passwordDropped = true;
           delete u.password;
+          delete u.pendingEmail; // (A28-1)
           u.sessionVersion = (u.sessionVersion || 0) + 1;
           u.revokedSessions = [];
         }
@@ -509,6 +511,7 @@ app.post("/api/auth/verify", async (req, res) => {
       if (raced) return UNCHANGED;
       newlyVerified = u.emailVerified === false;
       delete u.password;
+      delete u.pendingEmail; // (A28-1)
       u.sessionVersion = (u.sessionVersion || 0) + 1;
       u.revokedSessions = [];
       confirmEmail(u);
@@ -840,6 +843,8 @@ app.post("/api/auth/password/reset", async (req, res) => {
     u.passwordChangedAt = at;
     u.resetUsed = { token: resetFingerprint(token), at };
     u.sessionVersion = (u.sessionVersion || 0) + 1;
+    // From another browser, the earlier holder's email change goes too (A28-1).
+    if (!sameDevice) delete u.pendingEmail;
     delete u.signinFails; // replaced by the shared counter below
     u.resetSends = [];
     // The link came from their inbox, so this also confirms the email address.

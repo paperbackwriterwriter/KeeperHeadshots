@@ -238,3 +238,21 @@ Unverified (20 Nov): app.js accountSig leaves out keepCredit (a stale "pick coun
 
 **24 Nov (owner's decisions):** A20-2 to A20-5 fixed. A reset that saved but timed out is answered as done (re-read) and a reopened used link says "Your password was already changed" (resetUsed fingerprint on the account); a sign-up whose writes fail removes its record and gives the inbox its sign-up back; a storage failure in the Google callback goes back to google=failed (reauth=failed); "No, it wasn't me" that saved but timed out offers "Set a password". Tests: reset-tests, hardening-tests (22), google-tests (8), takeover-tests. Still open (low): if deleting the half-made record also fails, the orphan stays (no sweep); the per-network sign-up counter isn't given back. The daily clean-up now reads only the pending deletion list (the nightly read of every marker is closed). Test: cleanup-tests.
 
+### Added at the nightly re-check of 28 Dec 2026
+
+| # | Item | How | Result (28 Dec) |
+|---|---|---|---|
+| N25 | Email change start to finish: code to the new address, mailbox confirmed (also invite-confirmed accounts), other sessions end, Google unlinked with a note, old address told only if confirmed, Stripe updated | email-change-tests + API | OK |
+| N26 | After an email change, links and codes for the old address are dead (verify, reset, sign-in, forgot) | API | OK |
+| N27 | Email-change refusals and limits (demo 403, Google-only needs_password, same address, taken 409, 8 tries per code, daily send caps per account, mailbox and network) | email-change-tests | OK |
+| N28 | A takeover (reset or Google from another browser, "No") clears a pending email change, which the signed-out session can't finish | email-change-tests + API | Fixed 28 Dec (A28-1) |
+| N29 | Email change to a Gmail dot or +tag form of the same inbox is allowed; free-shoot and check counts carry over | API + store | Allowed; carry-over not checked |
+| N30 | "Is your email address right?" banner on dashboard, studio and the locked team page: when shown, Change my email, It's right (short code, no address, focus to the heading), old keys moved over, gone once confirmed or changed | email-change-tests + team-pages-tests | OK |
+| N31 | Account page, unconfirmed: "Wrong address? Change your email", Change aria-expanded, Escape returns focus, no sideways scroll at 320 px | Playwright | OK |
+| N32 | Typo hints on forgot-password and Change email: shown when the field is left, never holding the send | pay-first-browser-tests | OK |
+| N33 | Team join flows that create accounts: invited address read-only, auto-accept once on return, Google sign-up toast, already-joined link offers Sign in, invitation accepted by another account | team-pages-tests | OK |
+| N34 | Unsubscribe on a storage failure answers 503 "try again" (replaces N24) | code | OK |
+| N35 | Run note: growth-tests and review-tests need CI's owner addresses; on a qa-stack set REVIEW_OWNER=owner-qa@example.com for review-tests | note | |
+
+**A28-1** (low, fixed 28 Dec): a takeover kept the earlier holder's pending email change, so the new holder's Account page showed the earlier holder's other address and invited them to finish it. A reset or Google sign-in from another browser, and "No, it wasn't me", now clear it. Test: email-change-tests. N23 closed (the change-email feature and forgot-password hint exist); N24 fixed.
+

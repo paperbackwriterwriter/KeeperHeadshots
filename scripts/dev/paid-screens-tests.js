@@ -269,6 +269,21 @@ try {
     await page.locator(".lb-quick").waitFor();
     // A phone's Back closes the viewer and stays on the shoot (owner, 25 Dec).
     const shootUrl = page.url();
+    // Closing goes back to where the page was, even opened right after a scroll (QA 28 Dec).
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("#lb")?.open);
+    // (Settled at one place, then scrolled and opened before that scroll was saved.)
+    await page.evaluate(() => window.scrollTo({ top: 400, behavior: "instant" }));
+    await page.waitForTimeout(800);
+    await page.evaluate(() => { window.scrollTo({ top: 1200, behavior: "instant" }); setTimeout(() => document.querySelector("[data-open]").click(), 60); });
+    await page.locator(".lb-quick").waitFor();
+    const at = await page.evaluate(() => scrollY);
+    await page.click("#lbClose");
+    await page.waitForFunction(() => !document.querySelector("#lb")?.open && !history.state?.lb);
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => scrollY), at, "closing the viewer keeps the page where it was");
+    await page.locator("[data-open]").first().click();
+    await page.locator(".lb-quick").waitFor();
     await page.goBack();
     await page.waitForFunction(() => !document.querySelector("#lb")?.open);
     assert.equal(page.url(), shootUrl, "Back closed the viewer, not the page");

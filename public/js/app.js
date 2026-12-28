@@ -211,7 +211,8 @@ async function render({ restoreY = null, sessionChecked = false, focusRetry = fa
   cleanup = null;
   // On the first load, public pages arrive with prerendered content (lib/seo.js).
   // Swap in the live view without replaying the entrance animations.
-  const hydrating = firstRender && app.childElementCount > 0;
+  // (Not the loading placeholder added below for the signed-in app.)
+  const hydrating = firstRender && app.childElementCount > 0 && !app.querySelector("[data-boot]");
   const path = location.pathname.replace(/\/+$/, "") || "/";
   const keepLanding = hydrating && path === "/" && !!app.querySelector("#view .hero");
   if (hydrating && !keepLanding) document.documentElement.classList.add("hydrating");
@@ -645,7 +646,7 @@ const googleReturn = (() => {
 
 // Pages the server sends without content (the signed-in app): a placeholder,
 // announced as loading, while the session is checked (H8-12: blank before).
-if (app && !app.firstElementChild) app.innerHTML = '<main id="main" class="container app-main"><div class="loading-page" aria-busy="true" aria-label="Loading"><div class="skel" style="height:14px;width:120px"></div><div class="skel" style="height:56px;width:min(520px,90%)"></div><div class="skel" style="height:320px;border-radius:18px"></div></div></main>';
+if (app && !app.firstElementChild) app.innerHTML = '<main id="main" class="container app-main" data-boot><div class="loading-page" aria-busy="true" aria-label="Loading"><div class="skel" style="height:14px;width:120px"></div><div class="skel" style="height:56px;width:min(520px,90%)"></div><div class="skel" style="height:320px;border-radius:18px"></div></div></main>';
 
 loadSession()
   // (A 401 is a definite "signed out"; anything else leaves it unknown.)

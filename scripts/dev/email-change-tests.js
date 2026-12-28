@@ -96,6 +96,25 @@ try {
     pass("a Google-only account is asked to set a password first");
   }
   {
+    // A reset from another browser (a takeover) drops the earlier holder's
+    // pending change: the new holder isn't shown it or asked to finish it (A28-1).
+    const { user, cookie, tag } = await person({ verified: false });
+    const to = `other${tag}@example.com`;
+    assert.equal((await post(cookie, "/api/account/email", { email: to, password: "password123" })).status, 200);
+    assert.equal((await users.byId(user.id)).pendingEmail?.email, to);
+    assert.equal((await post(null, "/api/auth/password/forgot", { email: user.email })).status, 200);
+    let link;
+    for (let i = 0; i < 50 && !link; i++) {
+      link = (await mails(user.email)).flatMap((m) => m.links || []).find((l) => l.includes("/reset?token="));
+      if (!link) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.ok(link, "a reset link was sent");
+    const reset = await post(null, "/api/auth/password/reset", { token: new URL(link).searchParams.get("token"), password: "newpassword123" });
+    assert.equal(reset.status, 200, JSON.stringify(reset.j));
+    assert.equal((await users.byId(user.id)).pendingEmail, undefined, "the pending change is gone");
+    pass("a takeover by reset from another browser drops the earlier holder's pending email change");
+  }
+  {
     // The whole change, on an unconfirmed account that's also linked to
     // Google and has a Stripe customer.
     const { user, cookie, tag } = await person({ verified: false, google: true });
