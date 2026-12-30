@@ -1,121 +1,24 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "express",
-  "fluid": true,
-  "functions": {
-    "server.js": {
-      "maxDuration": 300,
-      "includeFiles": "assets/{og,watermark}/**",
-      "experimentalTriggers": [
-        {
-          "type": "queue/v2beta",
-          "topic": "keeper-shoots",
-          "retryAfterSeconds": 5,
-          "maxDeliveries": 1048576
-        }
-      ]
-    }
-  },
-  "redirects": [
-    {
-      "source": "/:path((?!api/billing/webhook$).*)",
-      "has": [
-        {
-          "type": "host",
-          "value": "aiheadshot.guru"
-        }
-      ],
-      "destination": "https://keeperheadshots.com/:path",
-      "permanent": true
-    }
-  ],
+  "framework": null,
+  "installCommand": "echo 'static under-construction page: nothing to install'",
+  "buildCommand": "echo 'static under-construction page: nothing to build'",
+  "outputDirectory": "construction",
+  "cleanUrls": true,
   "rewrites": [
-    {
-      "source": "/v/:build/js/:path*",
-      "destination": "/js/:path*"
-    }
+    { "source": "/((?!favicon\\.svg$|favicon\\.ico$|apple-touch-icon\\.png$).*)", "destination": "/index.html" }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        {
-          "key": "X-Content-Type-Options",
-          "value": "nosniff"
-        },
-        {
-          "key": "X-Frame-Options",
-          "value": "DENY"
-        },
-        {
-          "key": "Referrer-Policy",
-          "value": "strict-origin-when-cross-origin"
-        },
-        {
-          "key": "Permissions-Policy",
-          "value": "camera=(), microphone=(), geolocation=(), payment=(self \"https://js.stripe.com\" \"https://checkout.stripe.com\" \"https://hooks.stripe.com\")"
-        },
-        {
-          "key": "Strict-Transport-Security",
-          "value": "max-age=63072000; includeSubDomains"
-        }
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains" },
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" },
+        { "key": "X-Robots-Tag", "value": "noindex" }
       ]
-    },
-    {
-      "source": "/css/(.*)",
-      "has": [
-        {
-          "type": "query",
-          "key": "v"
-        }
-      ],
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
-      ]
-    },
-    {
-      "source": "/og.png",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=86400, stale-while-revalidate=86400"
-        }
-      ]
-    },
-    {
-      "source": "/fonts/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
-      ]
-    },
-    {
-      "source": "/v/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
-      ]
-    }
-  ],
-  "crons": [
-    {
-      "path": "/api/cron/cleanup",
-      "schedule": "13 9 * * *"
-    },
-    {
-      "path": "/api/cron/backup",
-      "schedule": "43 3 * * *"
-    },
-    {
-      "path": "/api/cron/shoots",
-      "schedule": "* * * * *"
     }
   ]
 }
