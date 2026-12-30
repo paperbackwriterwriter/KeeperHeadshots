@@ -232,6 +232,21 @@ try {
   await ready(3215);
   await until(async () => (await shoots.getMeta(restartSid))?.status === "done");
   pass("a fresh server resumes a persisted job without any browser request");
+  // A frame whose worker died mid-render (a crash: its lease ran out) is
+  // rendered again once instead of failing (B2-6).
+  const crashSid = await checked(owner);
+  await stop(s1);
+  await startGeneration(await shoots.getMeta(crashSid), looks.map((l) => lookFor(l.backdrop, l.outfit)));
+  const crashShot = (await shoots.get(crashSid)).shots[0];
+  const dead = new Date(Date.now() - 7 * 60 * 1000).toISOString();
+  await storage.putJSON(`shots/${crashSid}/${crashShot.id}.json`, { id: crashShot.id, status: "rendering", file: null, error: null, stage: "render", startedAt: dead, claim: "dead-worker", updatedAt: dead });
+  s1 = launch(["server.js"], { PORT: "3215" }, "server-crash");
+  await ready(3215);
+  await until(async () => (await shoots.getMeta(crashSid))?.status === "done");
+  const crashed = await shoots.get(crashSid);
+  assert.equal(crashed.shots.filter((s) => s.status === "done").length, crashed.shots.length, JSON.stringify(crashed.shots.map((s) => [s.status, s.error])));
+  assert.equal((await storage.getJSON(`shots/${crashSid}/${crashShot.id}.json`)).requeued, true);
+  pass("a frame interrupted by a crash is rendered again on its own, so every frame finishes");
   // Exercise the real Queue SDK and Express CloudEvent callback against a
   // test broker. Stop all plain-Node workers so only delivered messages can
   // advance this shoot. The broker stays alive while the app is restarted.

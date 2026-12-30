@@ -41,7 +41,7 @@ Method: own API scripts (zz-b2-t1..t10, since deleted), existing suites run agai
 | /check retake refund (paid & free mailbox), refunded flag, override recount | script + check-gate-tests | OK |
 | /check free allowance, per mailbox, extra-before-shoot daily, free shoot used | check-gate-tests (FREE=1) | OK |
 | /check AI failure -> error banner, status restored, counts refunded | script (mock killed) | OK |
-| /check on shoot stuck in "checking" | script | B2-7 |
+| /check on shoot stuck in "checking" | script | Fixed 30 Dec (B2-7): a stuck check is taken over; the clean-up also resets one |
 | /check deleted mid-run | script | OK server-side (response {shoot:null}; only reachable from another tab) |
 | /check reshoot free checks (3) / team seat not spending free checks | reshoot-tests, team-tests | OK |
 | /generate no check, blocks <65 even with override, 65-75 needs override | script | OK |
@@ -71,7 +71,7 @@ Method: own API scripts (zz-b2-t1..t10, since deleted), existing suites run agai
 | square widening (QA_TIGHT) 1:1 <=1024, removed with shoot | script | OK |
 | render slots site-wide queueing ("next in line") | slots-test, render-race | OK |
 | stale check / stale render lease / stale review recovery | script (store edits) | OK |
-| durable job after app crash, no browser | script (kill -9) | OK, see B2-6 |
+| durable job after app crash, no browser | script (kill -9) | OK; fixed 30 Dec (B2-6): interrupted frames are queued again once |
 | selfies purge on finish (dropSelfies) | code read | OK |
 | shoot-list catalog (deleted entries filtered) | script | OK |
 | Client: new shoot upload, thumbs, auto check, looks fill, tally, develop progress, proofs, viewer, downloads, pick, dashboard card, delete | Playwright (390px) | OK, no page errors |
@@ -93,7 +93,7 @@ Method: own API scripts (zz-b2-t1..t10, since deleted), existing suites run agai
 | Delete during a running check: {shoot:null}, nothing written back (B-N11) | script | OK |
 | Stale render lease becomes a "Rendering timed out" frame and the shoot settles (B-N12) | durable suite | OK |
 | Square widening can attach after "done" and the ready email (B-N13) | script | OK (owner question) |
-| App killed mid-develop with no browser open: finishes in about 6 min with timed-out frames (B-N14) | script | known (B2-6) |
+| App killed mid-develop with no browser open: finishes in about 6 min with timed-out frames (B-N14) | script | Fixed 30 Dec (B2-6): every frame finishes; a frame that dies twice still fails |
 | durable-shoot-tests (needs FREE_SHOOT_OFFERED=1) and dashboard-history-tests (bind port 0) via port-shifted copies (B-N15/16) | suites | OK |
 | render-race and slots-test on two servers sharing one store (B-N17) | suites | OK |
 | AVIF bytes sent as JPEG accepted and stored as JPEG (B-N18) | script | OK |
@@ -204,4 +204,6 @@ Every row above was re-checked on 11 Dec against the 9 Dec paid-screen changes: 
 
 - **B1230-1** (low, fixed 30 Dec): closing the photo viewer after "More looks or another shoot" (address ending #upgrade) jumped the page to that section and moved focus there; the entry under the viewer is marked and app.js doesn't jump to its anchor. Test: paid-screens-tests.
 - **B1230-2** (low, fixed 30 Dec): reloading with the viewer open left its history entry, so the first Back did nothing visible; the leftover entry is dropped when the results load. Test: paid-screens-tests.
-Notes: the server still accepts the retired Charcoal backdrop (decision, 22 Dec); B2-7 still open.
+Notes: the server still accepts the retired Charcoal backdrop (decision, 22 Dec); B2-7 since fixed (below).
+- **B2-6 fixed 30 Dec (owner):** a frame left "rendering" past its lease is queued again once (marked `requeued`), so a shoot interrupted by a crash finishes on its own; a second death still gives "Rendering timed out". A manual retry clears the mark. Tests: durable-shoot-tests (crash), cleanup-tests (second death).
+- **B2-7 fixed 30 Dec (owner):** POST /check on a check stuck past its lease takes it over (checkRunStale) instead of 409; a recent one is still refused. The nightly clean-up resets a check stuck for 15+ minutes. Tests: interrupted-take-tests, cleanup-tests.

@@ -47,15 +47,22 @@ await storage.putJSON("teams/tm_clean1.json", { id: "tm_clean1", ownerId: "usr_t
 await storage.putJSON("invites/tokOLDtokOLDtokOLDtokOLD.json", { teamId: "tm_clean1", inviteId: "inv_old" });
 await storage.putJSON("invites/tokNEWtokNEWtokNEWtokNEW.json", { teamId: "tm_clean1", inviteId: "inv_new" });
 
-// A shoot whose render worker died with nobody polling the page.
+// A shoot whose render worker died with nobody polling the page, after its
+// frame had already been queued again once (B2-6): it fails and the shoot moves on.
 await shoots.create({ id: "sht_stuckGen01", userId: "usr_test", name: "stuck", status: "generating", createdAt: ago(1), selfies: [], shots: [{ id: "shot_s1", lookId: "x", backdrop: "studio-gray", outfit: "navy-suit", take: 0 }] });
-await storage.putJSON("shots/sht_stuckGen01/shot_s1.json", { id: "shot_s1", lookId: "x", backdrop: "studio-gray", outfit: "navy-suit", take: 0, status: "rendering", startedAt: ago(1), claim: "dead-worker" });
+await storage.putJSON("shots/sht_stuckGen01/shot_s1.json", { id: "shot_s1", lookId: "x", backdrop: "studio-gray", outfit: "navy-suit", take: 0, status: "rendering", startedAt: ago(1), claim: "dead-worker", requeued: true });
 await storage.putJSON("shoots/sht_stuckGen01.json", { ...(await shoots.getMeta("sht_stuckGen01")), updatedAt: ago(1) });
+
+// A photo check whose request died, with nobody polling the page (B2-7).
+await shoots.create({ id: "sht_stuckChk01", userId: "usr_test", name: "stuck check", status: "checking", checkStartedAt: ago(1), createdAt: ago(1), selfies: [], shots: [] });
+await storage.putJSON("shoots/sht_stuckChk01.json", { ...(await shoots.getMeta("sht_stuckChk01")), updatedAt: ago(1) });
 
 const r = await runCleanup();
 {
+  const chk = await shoots.getMeta("sht_stuckChk01");
+  ok("a photo check stuck for a day is reset by the clean-up", chk && chk.status === "draft" && /timed out/.test(chk.error || ""), `${chk?.status} ${chk?.error}`);
   const stuck = await shoots.getMeta("sht_stuckGen01");
-  ok("a shoot left 'generating' by a dead worker is moved on", stuck && stuck.status !== "generating" && r.stuckAdvanced === 1, `${stuck?.status} advanced=${r.stuckAdvanced}`);
+  ok("a shoot left 'generating' by a dead worker is moved on", stuck && stuck.status !== "generating" && r.stuckAdvanced === 2, `${stuck?.status} advanced=${r.stuckAdvanced}`);
 }
 ok("old undeveloped draft deleted, with its photos", !(await exists("sht_oldDraft01")) && (await storage.list("media/sht_oldDraft01/")).length === 0, JSON.stringify(r));
 ok("recent draft kept", await exists("sht_newDraft01"));

@@ -347,6 +347,9 @@ try {
       // The team page offers the fix too: its code can't reach a mistyped address (owner, 25 Dec).
       await p2.goto(`${BASE}/app/team`);
       await p2.locator("[data-typo-banner]").waitFor();
+      // …and doesn't also ask for a code that can't arrive (owner, 30 Dec).
+      await p2.locator("[data-team-typo-lock]").waitFor();
+      assert.doesNotMatch(await p2.locator("main").innerText(), /6-digit code|code from our email/i, "no code line under the typo banner");
       await p2.goto(`${BASE}/app/new`);
       await p2.locator("[data-typo-banner]").waitFor();
       await p2.focus("[data-typo-ok]");
@@ -357,6 +360,10 @@ try {
       await p2.locator("main h1").waitFor();
       await p2.waitForTimeout(300);
       assert.equal(await p2.locator("[data-typo-banner]").count(), 0, "\"It's right\" is remembered");
+      await p2.goto(`${BASE}/app/team`);
+      await p2.locator("main h1").waitFor();
+      await p2.waitForTimeout(500);
+      assert.equal(await p2.locator("[data-team-typo-lock]").count(), 0, "after \"It's right\" the team page shows its usual message");
       // (Owner, 22 Dec: no email address is kept in the browser.)
       const stored = await p2.evaluate(() => JSON.stringify(Object.entries(localStorage)));
       assert.doesNotMatch(stored, /@/, stored);

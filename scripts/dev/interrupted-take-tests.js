@@ -131,9 +131,22 @@ const t = Date.now();
   fs.writeFileSync(mailboxFile(email), c4.snap.mailbox);
   fs.writeFileSync(shootFile(s4), c4.snap.shoot);
   age(me.id, [s4]);
-  await Promise.all([f("/api/me"), f("/api/me"), f("/api/me"), f(`/api/shoots/${s4}/check`, { method: "POST", body: "{}" })]);
+  const par = await Promise.all([f("/api/me"), f("/api/me"), f("/api/me"), f(`/api/shoots/${s4}/check`, { method: "POST", body: "{}" })]);
   const u4 = read(userFile(me.id));
-  ok("settling in parallel gives it back once", u4.usage.checks === 3 && read(mailboxFile(email)).checks === 3 && !u4.checking, JSON.stringify({ usage: u4.usage, mb: read(mailboxFile(email)) }));
+  // (The new check takes over the stuck one and counts once: 3 given back to 3, then 4.)
+  ok("settling in parallel gives it back once", par[3].status === 200 && u4.usage.checks === 4 && read(mailboxFile(email)).checks === 4 && !u4.checking, JSON.stringify({ st: par[3].status, usage: u4.usage, mb: read(mailboxFile(email)) }));
+
+  // A check stuck in "checking" past its lease: checking again takes it over
+  // instead of saying one is already running (B2-7).
+  const s5 = await newShoot(f);
+  edit(shootFile(s5), (m) => Object.assign(m, { status: "checking", checkStartedAt: ago(new Date().toISOString(), TEN_MIN) }));
+  const r5 = await f(`/api/shoots/${s5}/check`, { method: "POST", body: "{}" });
+  ok("a stuck photo check can be run again", r5.status === 200 && read(shootFile(s5)).status === "checked", `${r5.status} ${read(shootFile(s5)).status}`);
+  // …but a recent one still can't be started twice.
+  const s6 = await newShoot(f);
+  edit(shootFile(s6), (m) => Object.assign(m, { status: "checking", checkStartedAt: new Date().toISOString() }));
+  ok("a running photo check isn't started twice", (await f(`/api/shoots/${s6}/check`, { method: "POST", body: "{}" })).status === 409);
+  edit(shootFile(s6), (m) => Object.assign(m, { status: "draft", checkStartedAt: null }));
 }
 
 // 2. Extra looks.

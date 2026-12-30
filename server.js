@@ -24,7 +24,7 @@ import { reviewShoots, sendOffer } from "./lib/outreach.js";
 import { aiStatus, AIError, gateCheck, checkBlocks } from "./lib/ai.js";
 import { shootQueueCallback, startLocalShootWorker, ensureShootJob, workerJob, runShootWorker, runDueShootJobs } from "./lib/shoot-jobs.js";
 import { listShootPage } from "./lib/shoot-list.js";
-import { background, ingestSelfie, beginCheck, runCheck, statusWithoutCheck, advance, startGeneration, retryFailed, startReview, addLooks } from "./lib/pipeline.js";
+import { background, ingestSelfie, beginCheck, checkRunStale, runCheck, statusWithoutCheck, advance, startGeneration, retryFailed, startReview, addLooks } from "./lib/pipeline.js";
 import { lookFor, MAX_LOOKS, MAX_SELFIES, MAX_RESUMES, MIN_CHECK_SCORE, RECOMMENDED_CHECK_SCORE, PHOTO_FORMATS, isPreviewOffer } from "./public/js/shared/catalog.js";
 import { seed, DEMO } from "./scripts/seed.js";
 import { customersSection } from "./public/js/shared/customers.js";
@@ -1155,8 +1155,9 @@ app.post("/api/shoots/:id/check", requireUser, async (req, res) => {
   req.user = await settleInterrupted(req.user);
   if (meta.sample) return res.status(400).json({ error: "Sample shoots are read-only. Start a new shoot to use your own photos." });
   if (!meta.selfies.length) return res.status(400).json({ error: "Add at least one photo first." });
-  if (meta.status === "checking") return res.status(409).json({ error: "A photo check is already running for this shoot." });
-  if (!canEditPhotos(meta)) return res.status(409).json({ error: "This shoot has already been developed. Start a new shoot to check new photos." });
+  const staleCheck = checkRunStale(meta);
+  if (meta.status === "checking" && !staleCheck) return res.status(409).json({ error: "A photo check is already running for this shoot." });
+  if (!canEditPhotos(meta) && !staleCheck) return res.status(409).json({ error: "This shoot has already been developed. Start a new shoot to check new photos." });
   const plan = planFor(req.user);
   if (plan.tier === "demo") throw new PlanError(DEMO_READ_ONLY, "demo_read_only", 403);
   // A team seat was paid for by the admin (lib/teams.js), and a free reshoot

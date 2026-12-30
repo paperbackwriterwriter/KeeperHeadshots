@@ -96,7 +96,11 @@ export async function renderTeamAdmin({ root, navigate }) {
   const lockBanner = () => {
     const locked = lockedNow();
     // A likely mistyped address can't get the code: offer to fix it (owner, 25 Dec).
-    return html`${locked ? emailTypoBanner() : ""}${locked === "email" ? planBanner("blocked") : locked ? html`<div class="banner banner-warn">${icon("info")}<div>${locked}</div></div>` : ""}`;
+    // A likely mistyped address can't get our code, so don't ask for it: point
+    // to the fix in the banner instead (owner, 30 Dec).
+    const typo = locked ? emailTypoBanner() : "";
+    if (typo) return html`${typo}<div class="banner banner-warn" data-team-typo-lock>${icon("info")}<div>Fix your email address first. We'll then send a code to the new address, and once it's confirmed you can set up your team.</div></div>`;
+    return html`${locked === "email" ? planBanner("blocked") : locked ? html`<div class="banner banner-warn">${icon("info")}<div>${locked}</div></div>` : ""}`;
   };
 
   // Keyboard focus across repaints (H8-04): a control is found again by its id
