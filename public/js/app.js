@@ -586,7 +586,7 @@ window.addEventListener("pageshow", (e) => {
 window.addEventListener("popstate", () => {
   clearTimeout(scrollSave); // a pending save belongs to the page just left
   if (location.pathname + location.search === lastRoute) {
-    if (location.hash) return goToHash(location.hash);
+    if (location.hash && !history.state?.lbBase) return goToHash(location.hash);
     return window.scrollTo({ top: history.state?.y || 0, behavior: "instant" });
   }
   // A newer version was deployed since this tab loaded: load the page fresh

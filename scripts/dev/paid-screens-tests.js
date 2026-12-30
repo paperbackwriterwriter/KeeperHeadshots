@@ -282,6 +282,26 @@ try {
     await page.waitForFunction(() => !document.querySelector("#lb")?.open && !history.state?.lb);
     await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => scrollY), at, "closing the viewer keeps the page where it was");
+    // With an in-page anchor in the address (as after "More looks"), closing
+    // doesn't jump to it (B1230-1).
+    await page.evaluate(() => { location.hash = "#proofs"; });
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.scrollTo({ top: 200, behavior: "instant" }));
+    await page.waitForTimeout(500);
+    await page.evaluate(() => document.querySelector("[data-open]").click());
+    await page.locator(".lb-quick").waitFor();
+    const at2 = await page.evaluate(() => scrollY);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("#lb")?.open && !history.state?.lb);
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => scrollY), at2, "closing the viewer doesn't jump to the page's anchor");
+    // Reloaded with the viewer open: its leftover history entry is dropped (B1230-2).
+    await page.evaluate(() => document.querySelector("[data-open]").click());
+    await page.locator(".lb-quick").waitFor();
+    await page.reload();
+    await page.locator("#dlAll").waitFor();
+    await page.waitForFunction(() => !history.state?.lb, null, { timeout: 5000 });
+    await page.evaluate(() => history.replaceState(history.state, "", location.pathname));
     await page.locator("[data-open]").first().click();
     await page.locator(".lb-quick").waitFor();
     await page.goBack();

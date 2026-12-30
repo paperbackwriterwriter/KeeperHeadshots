@@ -184,3 +184,24 @@ Every row above was re-checked on 11 Dec against the 9 Dec paid-screen changes: 
 | B-N48 | "Payment received" banner: shown once, takes focus, gone after leaving and coming back; shown on an empty dashboard too; "still processing" stays a toast. |
 | B-N49 | Check page: no "Add more photos" for a ready set; shown, with tips and "Remove a photo to make room", for a usable set at 6 photos (B1211-5); Delete only in the quiet row. |
 | B-N50 | Developing screen: "Usually ready within 15 minutes"; the email sentence only for a confirmed, non-demo, non-sample account. |
+
+### Added at the nightly re-check of 30 Dec 2026
+
+| # | Item | How | Result |
+|---|---|---|---|
+| B-N51 | Viewer history: opening adds one entry; Back closes it; X, Escape and a tap outside drop the entry; scroll kept, focus back on the opener; the next Back leaves in one step | Playwright + paid-screens-tests | OK |
+| B-N52 | Viewer after an in-page anchor in the address (#upgrade): closing keeps scroll and focus | paid-screens-tests | Fixed 30 Dec (B1230-1) |
+| B-N53 | Reload with the viewer open: one Back leaves the shoot | paid-screens-tests | Fixed 30 Dec (B1230-2) |
+| B-N54 | Keep from the viewer on a legacy preview: checkout replaces the viewer's entry; Back returns to the shoot, the next to the dashboard | Playwright | OK |
+| B-N55 | Make this my pick from the viewer: it closes, no entry left, focus on a card | Playwright | OK |
+| B-N56 | Studio colors: labelled group of 8 with Warm Gray, no Charcoal; team admin shows Charcoal only for a look already using it; a Charcoal look sent by the API still develops | Playwright + API | OK |
+| B-N57 | Focus after Develop (both pickers), Retry, Re-grade (progress heading), tips dialog (page heading), photo removal (next Remove or the picker), Fill remaining slots | paid-screens-tests + Playwright | OK |
+| B-N58 | Dashboard Show more (26 shoots): focus to card 25, on screen; button hides at the end; New-shoot card rule after paging | Playwright (seeded store) | OK |
+| B-N59 | ZIP while offline: offline message, no separate downloads (any TypeError is treated as offline) | paid-screens-tests | OK |
+| B-N60 | Include me at 390 px: chosen looks, waiting banner, team pick note | team-pages-tests | OK |
+| B-N61 | Team member's reshoot in the browser: tips dialog, upload, reshoot looks, develop free; a failed upload deletes the reshoot | Playwright | Not done this run |
+| B-N62 | ZIP name for non-Latin shoot names in a UTF-8-locale browser (LANG=C.UTF-8) | Playwright | OK (headless C locale says download) |
+
+- **B1230-1** (low, fixed 30 Dec): closing the photo viewer after "More looks or another shoot" (address ending #upgrade) jumped the page to that section and moved focus there; the entry under the viewer is marked and app.js doesn't jump to its anchor. Test: paid-screens-tests.
+- **B1230-2** (low, fixed 30 Dec): reloading with the viewer open left its history entry, so the first Back did nothing visible; the leftover entry is dropped when the results load. Test: paid-screens-tests.
+Notes: the server still accepts the retired Charcoal backdrop (decision, 22 Dec); B2-7 still open.

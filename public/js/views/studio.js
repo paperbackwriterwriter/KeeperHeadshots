@@ -66,6 +66,8 @@ const frameKey = (t) => [t.status, t.stage || "", t.attempt || ""].join("|");
 const meterColor = (v) => (v >= 8 ? "var(--success)" : v >= 6 ? "var(--warning)" : "var(--danger)");
 
 export async function renderStudio(ctx, id) {
+  // Reloaded with the viewer open: its history entry is left over (B1230-2).
+  let staleViewerEntry = !!history.state?.lb;
   const { root } = ctx;
   let timer = null;
   let disposed = false;
@@ -1237,6 +1239,10 @@ export async function renderStudio(ctx, id) {
 
     // Lightbox
     const lb = $("#lb");
+    if (staleViewerEntry) {
+      staleViewerEntry = false;
+      if (history.state?.lb && !lb.open) history.back(); // (a same-page step: app.js only restores the scroll)
+    }
     let current = 0;
     const openAt = (shotId) => {
       const list = ordered;
@@ -1248,7 +1254,9 @@ export async function renderStudio(ctx, id) {
         try {
           // (The page's scroll is saved on its own entry first: closing goes
           // back to it, and app.js restores that position. QA 28 Dec.)
-          history.replaceState({ ...history.state, y: window.scrollY }, "");
+          // (lbBase: going back to it closes the viewer, not a jump to an
+          // in-page anchor such as #upgrade the address still carries: B1230-1.)
+          history.replaceState({ ...history.state, y: window.scrollY, lbBase: true }, "");
           history.pushState({ ...history.state, lb: true }, "");
         } catch {}
         lb.showModal();
